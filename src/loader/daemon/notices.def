@@ -1,0 +1,73 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) RaringM
+// The sentences the daemon shows on the TV, each in English and Spanish. One with a leading space or
+// semicolon continues the sentence before it.
+GTAVI_NOTICE(HOLD_SETTING,
+             " %s.ini line %d: setting belongs in prefs.ini.",
+             " %s.ini, línea %d: el ajuste va en prefs.ini.")
+GTAVI_NOTICE(HOLD_RECORD,
+             " %s.ini line %d: entry belongs in %s.ini.",
+             " %s.ini, línea %d: la entrada va en %s.ini.")
+GTAVI_NOTICE(HOLD_UNREAD,
+             " Could not read in full:",
+             " No se pudo leer completo:")
+GTAVI_NOTICE(HOLD_REPAIR,
+             " With the game closed, move or remove the misplaced lines and their details.",
+             " Con el juego cerrado, mueve o elimina las líneas y sus datos asociados.")
+GTAVI_NOTICE(HOLD_ALL,
+             " Changes in the menu last this session only.",
+             " Los cambios en el menú duran solo esta sesión.")
+GTAVI_NOTICE(HOLD_THERE,
+             " Changes there last this session only; the rest is saved as usual.",
+             " Los cambios ahí duran solo esta sesión; el resto se guarda como siempre.")
+GTAVI_NOTICE(HOLD_WHERE,
+             " Changes last this session only in:",
+             " Los cambios duran solo esta sesión en:")
+GTAVI_NOTICE(HOLD_REST,
+             "; the rest is saved as usual.",
+             "; el resto se guarda como siempre.")
+GTAVI_NOTICE(THEME_UNREAD,
+             " menu-theme.ini could not be read: the built-in theme is used; the menu never writes that file.",
+             " No se pudo leer menu-theme.ini: se usa el tema integrado; el menú nunca escribe ese archivo.")
+GTAVI_NOTICE(THEME_LARGE,
+             " menu-theme.ini is larger than 8 KiB: the built-in theme is used; the menu never writes that file.",
+             " menu-theme.ini pasa de 8 KiB: se usa el tema integrado; el menú nunca escribe ese archivo.")
+GTAVI_NOTICE(LOADED,
+             GTAVI_MENU_NAME " loaded",
+             GTAVI_MENU_NAME " loaded")
+GTAVI_NOTICE(LOADED_BUT,
+             GTAVI_MENU_NAME " loaded.",
+             GTAVI_MENU_NAME " cargado.")
+GTAVI_NOTICE(NEWER,
+             " A settings file is from a newer " GTAVI_MENU_NAME ": changes in the menu will not be saved.",
+             " Hay un archivo de una versión más reciente de " GTAVI_MENU_NAME ". No se guardarán los cambios.")
+GTAVI_NOTICE(DAMAGED,
+             " %d line(s) of the settings files could not be read: they are copied to a .rejected.ini file when the menu saves.",
+             " %d línea(s) ilegibles se copian a un archivo .rejected.ini al guardar.")
+GTAVI_NOTICE(CONFLICT,
+             " %d line(s) repeat one read before, or did not fit in their list: they are copied to a .rejected.ini file when the menu saves.",
+             " %d línea(s) repiten una ya leída, o no cabían en su lista: se copian a un archivo .rejected.ini cuando el menú guarda.")
+GTAVI_NOTICE(UNREAD,
+             " %d setting line(s) not used, a word this version does not know, kept in the file: %s%s",
+             " %d ajuste(s) con palabras desconocidas se conservan sin aplicar: %s%s")
+GTAVI_NOTICE(MORE,
+             " and more",
+             " y más")
+GTAVI_NOTICE(UNSUPPORTED,
+             GTAVI_MENU_NAME ": this game version is not supported (requires " GTAVI_DAEMON_GAME ").",
+             GTAVI_MENU_NAME ": esta versión del juego no es compatible (requiere " GTAVI_DAEMON_GAME ").")
+GTAVI_NOTICE(NOT_VERIFIED,
+             GTAVI_MENU_NAME " could not verify GTA VI " GTAVI_TARGET_VERSION ". Menu not loaded.",
+             GTAVI_MENU_NAME " no pudo verificar GTA VI " GTAVI_TARGET_VERSION ". El menú no se ha cargado.")
+GTAVI_NOTICE(NEEDS_KSTUFF,
+             GTAVI_MENU_NAME " needs kstuff. Close the game, start kstuff, then start the game again.",
+             GTAVI_MENU_NAME " necesita kstuff. Cierra el juego, inicia kstuff y vuelve a abrir el juego.")
+GTAVI_NOTICE(ALREADY_RUNNING,
+             GTAVI_MENU_NAME " is already running.",
+             GTAVI_MENU_NAME " ya está en marcha.")
+GTAVI_NOTICE(PARTIAL_START,
+             GTAVI_MENU_NAME " stopped partway through loading. Close the game and start it again.",
+             GTAVI_MENU_NAME " se detuvo a mitad de la carga. Cierra el juego y vuelve a iniciarlo.")
+GTAVI_NOTICE(LOAD_FAILED,
+             GTAVI_MENU_NAME " could not load. See daemon.log.",
+             GTAVI_MENU_NAME " no pudo cargarse. Consulta daemon.log.")

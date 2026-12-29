@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) RaringM
+// The part of gtavi_worker_mem (menu/core/worker_core.h) that features/visuals works with. Included inside the structure.
+
+  // Screen effects (Visuals): one timecycle modifier at a time (fx_request = its hash, or
+  // GTAVI_FX_CLEAR). Applied only when the slot is free (index -1) or ours, cleared only while it
+  // still holds the index we set.
+  uint32_t fx_request;
+  int32_t fx_pending;  // 1 while fx_request is unserviced
+  uint32_t fx_hash;    // the modifier we applied (0 = none)
+  int32_t fx_index;    // the slot index it took (-1 = none)
+  int32_t fx_slot;     // the slot index at the last sample (-1 = free; telemetry)
+  int32_t fx_foreign;  // 1 when the last sample found a game effect in the slot (not ours)
+  int32_t fx_result;   // GTAVI_FX_R_*
+  uint32_t fx_result_tick;
+  uint32_t fx_frames;
+  uint32_t fx_calls;
+  uint32_t fx_lost;  // times the slot changed under us (a script set its own modifier)
+  // First Person: set every GTAVI_FP_PERIOD frames while requested and on foot, released once on
+  // off, in a vehicle, on a character switch or release_all. The getter's readings are
+  // GTAVI_FP_GET_* (0 = not read, 1 = reads 0, 2 = reads 1).
+  int32_t fp_requested;
+  int32_t fp_applied;      // our override is set (setter(1) sent, no release since)
+  uint64_t fp_ped;         // CPed* it was applied for
+  uint32_t fp_frames;      // frames since the request turned on (the period counter)
+  uint32_t fp_calls;       // setter calls, both values
+  uint32_t fp_releases;    // setter(0) calls
+  int32_t fp_get_before;   // the getter before our first set of this application
+  int32_t fp_get_after;    // the getter after our latest set
+  int32_t fp_get_release;  // the getter after our latest release
+  int32_t fp_result;       // GTAVI_FP_R_*
+  // FPS (gtavi_worker_fps): tick ends counted over at least one second. A pause gap restarts the
+  // window and clears fps.
+  uint64_t fps_win_tsc;   // window start (0 = not started)
+  uint64_t fps_last_tsc;  // the last tick end seen
+  uint32_t fps_ticks;     // tick intervals in the window
+  uint32_t fps;           // frames per second over the last full window (0 = unknown)
+  gtavi_ghost_ctl ghost[GTAVI_GHOST_COUNT];  // See-Through (visuals_ghost.c)
+  // First person carried into vehicles (fp_vehicle_enabled 0: the camera is handed back there). The
+  // counters belong to fp_veh and start again with another vehicle or on foot. A set is off when
+  // the getter reads 0 right after it or at the next check.
+  uint64_t fp_veh[2];          // the vehicle the player is seated in (0, 0 = none)
+  int32_t fp_vehicle_enabled;  // loader: 1 = offered
+  uint32_t fp_veh_asserts;     // setter(1) calls while seated in fp_veh
+  uint32_t fp_veh_off;         // consecutive seated asserts that were off
+  int32_t fp_veh_last_off;     // the getter read 0 straight after the latest seated assert
+  int32_t fp_veh_get;          // the getter before the latest seated re-assert (GTAVI_FP_GET_*)
+  int32_t fp_veh_refused;      // 1: handed back for fp_veh, no setter(1) until it changes
+  uint32_t fp_veh_refusals;    // vehicles handed back this way

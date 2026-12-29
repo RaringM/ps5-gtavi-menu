@@ -1,0 +1,319 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) RaringM
+// The worker's units, as rows: what each one runs in the tick, lets go, drops and holds.
+//
+// worker_tick.c expands this file. Every section is in the order the worker runs it, and a row's
+// place is part of its behaviour: a comment at a row says what its place depends on. Every row
+// names the unit that owns the function or the fields: its first argument, or in a held row the one
+// after the word. Not a header: define the row macros you want before including it. The ones left
+// undefined expand to nothing, and all of them are undefined again at the end.
+
+#ifndef GTAVI_TICK
+#define GTAVI_TICK(unit, fn)
+#endif
+#ifndef GTAVI_TICK_IF
+#define GTAVI_TICK_IF(unit, cond, fn)
+#endif
+#ifndef GTAVI_TICK_WEAK
+#define GTAVI_TICK_WEAK(unit, fn)
+#endif
+#ifndef GTAVI_RELEASE
+#define GTAVI_RELEASE(unit, id, kind, label, check, fn)
+#endif
+#ifndef GTAVI_RELEASE_JOB
+#define GTAVI_RELEASE_JOB(unit, id, kind, label, state, stop, host_case) \
+  GTAVI_RELEASE(unit, id, kind, label, gtavi_release_job_##id, stop)
+#endif
+#ifndef GTAVI_RELEASE_PAGE_JOB
+#define GTAVI_RELEASE_PAGE_JOB(unit, id, kind, label, state, stop, host_case)
+#endif
+#ifndef GTAVI_RELEASE_PENDING
+#define GTAVI_RELEASE_PENDING(unit, id, kind, label, check)
+#endif
+#ifndef GTAVI_DROP
+#define GTAVI_DROP(unit, fn)
+#endif
+#ifndef GTAVI_DROP_PENDING
+#define GTAVI_DROP_PENDING(unit, fn) GTAVI_DROP(unit, fn)
+#endif
+#ifndef GTAVI_HELD
+#define GTAVI_HELD(word, unit, expr)
+#endif
+#ifndef GTAVI_HELD_THEN
+#define GTAVI_HELD_THEN(word, unit, expr)
+#endif
+
+// The tick's steps. GTAVI_TICK_IF is a step of a diagnostic blob (cond is a build constant);
+// GTAVI_TICK_WEAK is a step the menu may not link.
+GTAVI_TICK(core, gtavi_worker_release_requests)
+// the system keyboard (diagnostic build): a request made this tick opens now
+GTAVI_TICK(syskb, gtavi_worker_syskb)
+GTAVI_TICK(core, gtavi_worker_context)
+GTAVI_TICK(core, gtavi_worker_hold_sample)  // prepare the holds from the already sampled identity
+GTAVI_TICK(player, gtavi_worker_god_read)
+GTAVI_TICK(world, gtavi_worker_world)
+GTAVI_TICK(world, gtavi_worker_world_extras)
+GTAVI_TICK(wanted, gtavi_worker_never_wanted)
+GTAVI_TICK(wanted, gtavi_worker_wanted)
+GTAVI_TICK(wanted, gtavi_worker_full_clear_readback)
+GTAVI_TICK(player, gtavi_worker_invisible)
+GTAVI_TICK(weapon_legacy, gtavi_worker_infinite_ammo)
+GTAVI_TICK(teleport, gtavi_worker_objective_sample)
+GTAVI_TICK(map, gtavi_worker_map_icons)
+GTAVI_TICK(diag, gtavi_worker_aim_diag)
+GTAVI_TICK(teleport, gtavi_worker_teleport)
+// after the trip, whose outcome starts the settle or the fade-in
+GTAVI_TICK(teleport, gtavi_worker_fade)
+// the readback of a push sent on an earlier tick (never this one)
+GTAVI_TICK(vehicle, gtavi_veh_boost_verify)
+GTAVI_TICK(vehicle, gtavi_veh_motion_verify)  // likewise for Instant Stop / Vehicle Jump
+GTAVI_TICK(pictures, gtavi_worker_preview)
+GTAVI_TICK(people, gtavi_ac_live_pass)  // before every step below that acts on a follower
+GTAVI_TICK(anim, gtavi_worker_anim)
+GTAVI_TICK(anim_registry, gtavi_worker_anim_reg)
+// before the actors: a ride's cancel precedes any release
+GTAVI_TICK(chauffeur, gtavi_worker_chauffeur)
+GTAVI_TICK(people_tasks, gtavi_worker_attack)  // likewise for an attack
+GTAVI_TICK(people_tasks, gtavi_worker_go)  // and Go There
+GTAVI_TICK(styles, gtavi_worker_fight)  // Fighting Style (before the actors pass may release someone)
+GTAVI_TICK(styles, gtavi_worker_drunk)  // Drunk (likewise)
+GTAVI_TICK(pickup, gtavi_worker_pickup)  // Weapon pickup (diagnostic)
+GTAVI_TICK(styles, gtavi_worker_front)  // Ride in Front (likewise)
+GTAVI_TICK(map, gtavi_worker_map)  // Reveal at Waypoint and by Sweep
+GTAVI_TICK(people_tasks, gtavi_worker_face)
+GTAVI_TICK(world, gtavi_worker_fire)
+GTAVI_TICK(looked_at, gtavi_worker_launch)
+GTAVI_TICK(people, gtavi_worker_actors)
+GTAVI_TICK(chauffeur, gtavi_ch_sample)
+GTAVI_TICK(anim, gtavi_worker_scenario)
+GTAVI_TICK(studio, gtavi_worker_cs)
+GTAVI_TICK(studio, gtavi_worker_cs_apply)
+GTAVI_TICK(studio, gtavi_worker_cs_witness)  // Wardrobe Witness (diagnostic, read only)
+GTAVI_TICK(vehicle, gtavi_worker_vehicle)
+GTAVI_TICK(vehicle_body, gtavi_worker_doors)
+GTAVI_TICK(vehicle_controls, gtavi_worker_vctl)
+GTAVI_TICK(vehicle_handling, gtavi_worker_handling)
+GTAVI_TICK(visuals_ghost, gtavi_worker_ghost)
+GTAVI_TICK(weapons_stow, gtavi_worker_weapon_stow)
+GTAVI_TICK(world_clear, gtavi_worker_clear)
+GTAVI_TICK(vehicle_trunk, gtavi_worker_trunk)
+// Telekinesis (reads the last Looked At result; before the capture below)
+GTAVI_TICK(player_telekinesis, gtavi_worker_tk)
+GTAVI_TICK(vehicle_weapons, gtavi_worker_vw)  // Vehicle Weapons
+GTAVI_TICK(diag, gtavi_worker_sfx_sample)
+GTAVI_TICK(atmosphere, gtavi_worker_atmo)
+GTAVI_TICK(weapons_shot_effects, gtavi_worker_xr)
+GTAVI_TICK(course, gtavi_worker_course)
+GTAVI_TICK(vehicle_body, gtavi_worker_wheels)
+GTAVI_TICK(vehicle, gtavi_worker_horn_boost)
+GTAVI_TICK(teleport, gtavi_worker_teleport_up)
+GTAVI_TICK(player, gtavi_worker_heal_pending)
+GTAVI_TICK(player, gtavi_worker_self)
+GTAVI_TICK(weapon_legacy, gtavi_worker_refill)
+GTAVI_TICK(weapon_give, gtavi_worker_wgive)
+GTAVI_TICK(weapon_give, gtavi_worker_wgi_all)
+GTAVI_TICK(weapon_give, gtavi_worker_wgi)
+GTAVI_TICK(weapon_give, gtavi_worker_wstate)
+GTAVI_TICK(weapon_give, gtavi_worker_wscan)
+// After the run's step, so a run that ended this tick is read before any later press can start
+// another; before the equip's, so an equip the apply asks for is sent the same tick it checked.
+GTAVI_TICK_WEAK(weapon_loadouts, gtavi_loadouts_tick)
+GTAVI_TICK(weapon_give, gtavi_worker_wequip)
+GTAVI_TICK(player, gtavi_worker_self_toggles)
+GTAVI_TICK(vehicle, gtavi_worker_vehicle_toggles)
+GTAVI_TICK(locations, gtavi_worker_locations)
+GTAVI_TICK(core, gtavi_worker_favorites)
+GTAVI_TICK(core, gtavi_worker_recent)
+GTAVI_TICK(core, gtavi_worker_settings)
+GTAVI_TICK(spawning, gtavi_worker_spawn_prefs)
+// the key probe: diagnostic blob only
+GTAVI_TICK_IF(pictures, GTAVI_WITH_DIAG_TEX, gtavi_worker_tex_probe)
+GTAVI_TICK_IF(pictures, GTAVI_WITH_DIAG_TEX, gtavi_worker_tex_request)
+GTAVI_TICK(player_money, gtavi_worker_money)
+// after the readout: its own fresh reads, never the page's sample
+GTAVI_TICK(player_money, gtavi_worker_cash)
+// the Stats readout (every build) and Raise (stats edit build only)
+GTAVI_TICK(player_money, gtavi_worker_stats)
+GTAVI_TICK(core, gtavi_worker_pool_check)
+GTAVI_TICK(core, gtavi_stream_poll)
+GTAVI_TICK(spawning, gtavi_worker_spawn)
+// after the vehicle spawner: one model request between them
+GTAVI_TICK(spawning, gtavi_worker_objects)
+GTAVI_TICK(towing, gtavi_worker_trailer)
+GTAVI_TICK(weapon_return, gtavi_worker_weapon_return)
+GTAVI_TICK(spawning_play_as, gtavi_worker_play_as)
+GTAVI_TICK(people, gtavi_worker_nearby)
+GTAVI_TICK(looked_at, gtavi_worker_looked_at)
+GTAVI_TICK(diag, gtavi_worker_search_probe)  // diagnostic only (sp_enabled)
+GTAVI_TICK(spawning, gtavi_worker_delete_spawned)
+GTAVI_TICK(mod_shop_paint_tick, gtavi_worker_paint)
+GTAVI_TICK(mod_shop_batch, gtavi_vparts_batch_step)  // posts the next saved-configuration change, if any
+GTAVI_TICK(mod_shop_parts, gtavi_worker_vparts_timed)
+// marks the paint-name pages' hold before the holder runs (and samples text residency on names-rt)
+GTAVI_TICK(mod_shop_names, gtavi_worker_names_rt)
+GTAVI_TICK(mod_shop_names, gtavi_worker_part_names)
+// the paintscan diagnostic's blob only (pscan_enabled)
+GTAVI_TICK_IF(mod_shop_paint, GTAVI_WITH_DIAG_PAINTSCAN, gtavi_worker_paint_scan)
+GTAVI_TICK(mod_shop_builds, gtavi_worker_builds)  // after the parts worker: its capture pass has advanced
+GTAVI_TICK(weapon_loadouts, gtavi_worker_loadouts)
+GTAVI_TICK(mod_shop_builds, gtavi_worker_build_spawn)
+GTAVI_TICK(player, gtavi_worker_super_jump)
+GTAVI_TICK(player, gtavi_worker_focus)
+GTAVI_TICK(noclip, gtavi_worker_noclip)
+GTAVI_TICK(effects, gtavi_worker_effects)
+GTAVI_TICK(camera, gtavi_worker_camera)
+GTAVI_TICK(core, gtavi_worker_tip)
+GTAVI_TICK(core, gtavi_worker_info)
+GTAVI_TICK(core, gtavi_worker_speedo)
+
+// The page-owned replay jobs stop before the shared row walk changes any values.
+GTAVI_RELEASE_PAGE_JOB(settings, KEEP_FEATURES, STOP, "Keep Features On", gtavi_keep_job_state, gtavi_keep_cancel, keep_features)
+GTAVI_RELEASE_PAGE_JOB(weapon_loadouts, APPLY_LOADOUT, STOP, "Saved Loadouts", gtavi_loadouts_job_state, gtavi_loadouts_stop, apply_loadout)
+
+// The release class selects work at the call site. Pending entries are serviced by their
+// unit after the walk, using its selected classes until settlement.
+GTAVI_RELEASE_JOB(anim, ANIMATION, STOP, "Performance", gtavi_anim_job_state, gtavi_anim_release, animation)
+GTAVI_RELEASE_JOB(anim, SCENARIO, STOP, "Scenario", gtavi_scenario_job_state, gtavi_scenario_stop, scenario)
+GTAVI_RELEASE_JOB(studio, STUDIO_APPLY, STOP, "Try On", gtavi_studio_job_state, gtavi_studio_job_stop, studio_apply)
+GTAVI_RELEASE(studio, STUDIO_LUCIA, REVERT, "Character Studio", gtavi_release_watch_lucia, gtavi_studio_release)
+GTAVI_RELEASE_PENDING(studio, STUDIO_JASON, REVERT, "Character Studio", gtavi_release_watch_jason)
+GTAVI_RELEASE(vehicle_body, DOOR_LOCK, REVERT, "Door Lock", gtavi_release_watch_lock, gtavi_vehicle_locks_release)
+GTAVI_RELEASE(vehicle_body, VEHICLE_BODY, STOP, "Doors & Locks", gtavi_release_watch_vehicle_body, gtavi_vehicle_body_release)
+GTAVI_RELEASE_JOB(vehicle_body, CONTROLLED_STOP, STOP, "Controlled Stop", gtavi_halt_job_state, gtavi_halt_job_stop, controlled_stop)
+GTAVI_RELEASE_PENDING(mod_shop_names, PART_NAMES, STOP, "Part Names", gtavi_release_watch_part_names)
+GTAVI_RELEASE_PENDING(player, GOD_RELEASE, STOP, "God Mode", gtavi_release_watch_god)
+GTAVI_RELEASE_PENDING(vehicle_controls, RESTORE_ROOF, REVERT, "Roof", gtavi_release_watch_roof)
+GTAVI_RELEASE_PENDING(vehicle_controls, RESTORE_GEAR, REVERT, "Landing Gear", gtavi_release_watch_gear)
+GTAVI_RELEASE_PENDING(vehicle_controls, RESTORE_ANCHOR, REVERT, "Anchor", gtavi_release_watch_anchor)
+GTAVI_RELEASE(vehicle_controls, VEHICLE_CONTROLS, REVERT, "Vehicle Controls", gtavi_release_watch_vehicle_controls, gtavi_vehicle_controls_release)
+GTAVI_RELEASE_PENDING(vehicle_handling, RESTORE_POWER, REVERT, "Engine Power", gtavi_release_watch_power)
+GTAVI_RELEASE_PENDING(vehicle_handling, RESTORE_GEAR_LIMIT, REVERT, "Gear Limit", gtavi_release_watch_gear_limit)
+GTAVI_RELEASE(vehicle_handling, HANDLING, REVERT, "Vehicle Handling", gtavi_release_watch_handling, gtavi_vehicle_handling_release)
+GTAVI_RELEASE_JOB(weapon_give, ADD_OWNED_WEAPONS, STOP, "Add Owned Weapons", gtavi_weapon_give_job_state, gtavi_weapon_give_release, owned_weapons)
+// Put Away: a list run ends and asks back what it put away
+GTAVI_RELEASE_JOB(weapons_stow, WEAPON_STOW, STOP, "Put Away", gtavi_stow_job_state, gtavi_weapon_stow_stop, weapon_stow)
+GTAVI_RELEASE_JOB(mod_shop_batch, BUILD_APPLY, STOP, "Apply Build", gtavi_build_apply_job_state, gtavi_build_apply_job_stop, build_apply)
+GTAVI_RELEASE(mod_shop_paint_tick, PAINT_PREVIEW, REVERT, "Paint Preview", gtavi_release_watch_paint_preview, gtavi_paint_job_revert)
+GTAVI_RELEASE_PENDING(mod_shop_paint, PAINT_BUNDLE, STOP, "Respray", gtavi_release_watch_respray)
+GTAVI_RELEASE_PENDING(mod_shop_paint, BUILD_PAINT_REVERT, STOP, "Apply Build", gtavi_release_watch_build_paint)
+GTAVI_RELEASE_JOB(mod_shop_paint_tick, PAINT, STOP, "Paint", gtavi_paint_job_state, gtavi_paint_job_stop, paint)
+GTAVI_RELEASE_JOB(world_clear, CLEAR_AREA, STOP, "Clear Area", gtavi_clear_job_state, gtavi_world_clear_release, clear_area)
+GTAVI_RELEASE_JOB(map, MAP_SWEEP, STOP, "Reveal by Sweep", gtavi_map_sweep_job_state, gtavi_map_sweep_release, map_sweep)
+GTAVI_RELEASE_JOB(player, HEAL, STOP, "Heal", gtavi_heal_job_state, gtavi_heal_job_stop, heal)
+GTAVI_RELEASE_JOB(styles, DRUNK_CHANGE, STOP, "Drunk", gtavi_drunk_job_state, gtavi_drunk_job_stop, drunk)
+GTAVI_RELEASE_PENDING(styles, DRUNK_REVERT, REVERT, "Drunk", gtavi_release_watch_drunk)
+GTAVI_RELEASE_JOB(spawning, SPAWN_VEHICLE, STOP, "Spawn Vehicle", gtavi_spawn_job_state, gtavi_spawn_job_stop, spawn_vehicle)
+GTAVI_RELEASE_JOB(mod_shop_builds, BUILD_SPAWN, STOP, "Spawn Build", gtavi_build_spawn_job_state, gtavi_build_spawn_job_stop, build_spawn)
+GTAVI_RELEASE_JOB(teleport, TELEPORT, STOP, "Teleport", gtavi_teleport_job_state, gtavi_teleport_job_stop, teleport)
+GTAVI_RELEASE_PENDING(teleport, FADE_REVERT, REVERT, "Teleport screen fade", gtavi_release_watch_fade)
+// The spawner above decides whether a trailer create was already admitted.
+GTAVI_RELEASE_JOB(towing, TRAILER, STOP, "Attach Trailer", gtavi_trailer_job_state, gtavi_trailer_job_stop, trailer)
+GTAVI_RELEASE_JOB(spawning, DELETE_SPAWNED, STOP, "Delete Spawned Vehicles", gtavi_delete_job_state, gtavi_delete_job_stop, delete_spawned)
+GTAVI_RELEASE_JOB(spawning, PED_CREATE, STOP, "Spawn Someone", gtavi_ped_spawn_job_state, gtavi_ped_spawn_job_stop, ped_create)
+GTAVI_RELEASE_JOB(spawning_play_as, PLAY_AS, STOP, "Play As", gtavi_play_as_job_state, gtavi_play_as_job_stop, play_as)
+GTAVI_RELEASE_JOB(pickup, WEAPON_PICKUP, STOP, "Weapon Pickup", gtavi_pickup_job_state, gtavi_pickup_job_stop, pickup)
+GTAVI_RELEASE_PENDING(pickup, PLACED_PICKUP, REMOVE, "Weapon Pickup", gtavi_release_watch_pickup)
+GTAVI_RELEASE_JOB(weapon_return, WEAPON_RETURN, STOP, "Return Weapon", gtavi_weapon_return_job_state, gtavi_weapon_return_job_stop, weapon_return)
+GTAVI_RELEASE_JOB(syskb, SYSTEM_KEYBOARD, STOP, "System Keyboard", gtavi_syskb_job_state, gtavi_syskb_job_stop, syskb)
+GTAVI_RELEASE_JOB(anim_registry, ANIMATION_REGISTRY, STOP, "All Animations", gtavi_anim_reg_job_state, gtavi_anim_reg_job_stop, anim_registry)
+GTAVI_RELEASE_JOB(people_tasks, ATTACK, STOP, "Attack", gtavi_attack_job_state, gtavi_attack_job_stop, attack)
+GTAVI_RELEASE_JOB(people_tasks, GO_THERE, STOP, "Go There", gtavi_go_job_state, gtavi_go_job_stop, go)
+GTAVI_RELEASE_JOB(people_tasks, FACE_ME, STOP, "Face Me", gtavi_face_job_state, gtavi_face_job_stop, face)
+GTAVI_RELEASE_JOB(chauffeur, CHAUFFEUR, STOP, "Chauffeur", gtavi_chauffeur_job_state, gtavi_chauffeur_job_stop, chauffeur)
+GTAVI_RELEASE_JOB(spawning, OBJECTS, STOP, "Spawn Object", gtavi_objects_job_state, gtavi_objects_job_stop, objects)
+GTAVI_RELEASE_PENDING(spawning, PLACED_OBJECTS, REMOVE, "Objects", gtavi_release_watch_objects)
+GTAVI_RELEASE_JOB(people, ACTOR_ORDERS, STOP, "Everyone", gtavi_actor_orders_job_state, gtavi_actor_orders_job_stop, actor_orders)
+GTAVI_RELEASE_PENDING(people, RECRUITED_PEOPLE, STOP, "People", gtavi_release_watch_recruited)
+GTAVI_RELEASE(people, PLACED_PEOPLE, REMOVE, "Spawn Someone", gtavi_release_watch_people, gtavi_actor_remove_spawned)
+GTAVI_RELEASE_PENDING(weapon_give, GIVE_WEAPON, STOP, "Give Weapons", gtavi_release_watch_give)
+GTAVI_RELEASE_PENDING(weapon_give, RETRIEVE_WEAPON, STOP, "Add Owned Weapons", gtavi_release_watch_retrieve)
+GTAVI_RELEASE_PENDING(player_money, POCKET_CASH, STOP, "Pocket Cash", gtavi_release_watch_cash)
+GTAVI_RELEASE_PENDING(player_money, CHARACTER_STATS, STOP, "Stats", gtavi_release_watch_stats)
+GTAVI_RELEASE_PENDING(people, SPAWNED_PROTECTION, STOP, "Protect", gtavi_release_watch_spawned_protection)
+GTAVI_RELEASE_PENDING(people, BODYGUARD, STOP, "Bodyguard", gtavi_release_watch_bodyguard)
+GTAVI_RELEASE_PENDING(people, PEOPLE_FOLLOW, STOP, "Follow", gtavi_release_watch_people_follow)
+GTAVI_RELEASE_PENDING(people, PEOPLE_COMPANION, STOP, "Companion", gtavi_release_watch_people_companion)
+GTAVI_RELEASE_PENDING(people, PEOPLE_FLEE, STOP, "Calm Followers", gtavi_release_watch_people_flee)
+GTAVI_RELEASE_PENDING(people, PEOPLE_ALLY, STOP, "Ally Protection", gtavi_release_watch_people_ally)
+GTAVI_RELEASE_PENDING(styles, FIGHT_STYLE, STOP, "Fighting Style", gtavi_release_watch_fight)
+GTAVI_RELEASE_PENDING(styles, RIDE_IN_FRONT, STOP, "Ride in Front", gtavi_release_watch_front)
+
+// What retirement drops after the rows are released: pending one-shot requests and overlays,
+// which nothing else drops.
+GTAVI_DROP(spawning, gtavi_spawning_drop)
+GTAVI_DROP(core, gtavi_core_drop_wheel)
+// Pending gameplay requests are also dropped by Turn Off All.
+GTAVI_DROP_PENDING(world, gtavi_world_drop_pending)
+GTAVI_DROP_PENDING(map, gtavi_map_drop_pending)
+GTAVI_DROP_PENDING(wanted, gtavi_wanted_drop)
+GTAVI_DROP(teleport, gtavi_teleport_drop)
+GTAVI_DROP_PENDING(vehicle, gtavi_vehicle_drop)
+GTAVI_DROP_PENDING(teleport, gtavi_teleport_drop_up)
+GTAVI_DROP_PENDING(player, gtavi_player_drop_self)
+GTAVI_DROP_PENDING(weapon_legacy, gtavi_weapon_refill_drop)
+GTAVI_DROP(locations, gtavi_locations_drop)
+GTAVI_DROP(core, gtavi_core_drop_overlays)
+GTAVI_DROP_PENDING(weapon_give, gtavi_weapon_give_drop)
+GTAVI_DROP_PENDING(player_money, gtavi_player_money_drop)
+GTAVI_DROP_PENDING(player, gtavi_player_drop_focus)
+// an outstanding model request goes back under its own owner
+GTAVI_DROP(core, gtavi_stream_release)
+
+// What each unit holds: the terms of held_mask (word 1) and held_mask_ext (word 2). The bits are
+// worker_held.def's, and a bit that one field sets has its term there (GTAVI_HELD_BIT_BY). A
+// GTAVI_HELD_THEN term is added by a statement of its own, after the GTAVI_HELD terms of its word.
+GTAVI_HELD(1, wanted, m->nw_applied ? GTAVI_HELD_WANTED : 0u)
+GTAVI_HELD(1, teleport, m->tp_state != GTAVI_TP_IDLE ? GTAVI_HELD_TELEPORT : 0u)
+GTAVI_HELD(1, core, m->stream_state != GTAVI_STREAM_IDLE ? GTAVI_HELD_MODEL : 0u)
+GTAVI_HELD(1, wanted, m->nw_disable_applied ? GTAVI_HELD_WANTED : 0u)
+GTAVI_HELD(1, vehicle, m->veh_god.applied ? GTAVI_HELD_VEH_GOD : 0u)
+GTAVI_HELD(1, vehicle, m->veh_tyres.applied ? GTAVI_HELD_VEH_TYRES : 0u)
+GTAVI_HELD(1, core, sf_held ? GTAVI_HELD_SCALEFORM : 0u)  // a local of the tick
+GTAVI_HELD(1, wanted, (m->wlock_applied || m->wlock_escape_held) ? GTAVI_HELD_WANTED_LOCK : 0u)
+GTAVI_HELD(1, vehicle, m->veh_fuel.applied ? GTAVI_HELD_VEH_FUEL : 0u)
+GTAVI_HELD(1, vehicle, m->veh_proofs.applied ? GTAVI_HELD_VEH_PROOFS : 0u)
+GTAVI_HELD(1, vehicle, m->veh_speed.applied ? GTAVI_HELD_VEH_SPEED : 0u)
+GTAVI_HELD(1, people, (gtavi_ac_used(m) || gtavi_ac_pending(m)) ? GTAVI_HELD_ACTORS : 0u)
+GTAVI_HELD(1, anim, m->sc_state != GTAVI_SC_IDLE ? GTAVI_HELD_SCENARIO : 0u)
+GTAVI_HELD(1, studio, gtavi_cs_look_held(m) ? GTAVI_HELD_LOOK : 0u)
+GTAVI_HELD_THEN(1, spawning,
+    (m->obj_count || m->obj_state == GTAVI_OBJ_S_TASK || m->obj_op || m->obj_batch)
+        ? GTAVI_HELD_OBJECTS : 0u)
+GTAVI_HELD(2, spawning_play_as, gtavi_pa_held(m) ? GTAVI_HELD2_PLAY_AS : 0u)
+GTAVI_HELD(2, vehicle_body, m->cst_state != GTAVI_CST_S_IDLE ? GTAVI_HELD2_HALT : 0u)
+GTAVI_HELD(2, chauffeur, m->ch_state != GTAVI_CH_S_IDLE ? GTAVI_HELD2_RIDE : 0u)
+GTAVI_HELD(2, people_tasks, m->atk_state != GTAVI_ATK_S_IDLE ? GTAVI_HELD2_ATTACK : 0u)
+GTAVI_HELD(2, people_tasks, m->go_state != GTAVI_GO_S_IDLE ? GTAVI_HELD2_GO : 0u)
+GTAVI_HELD(2, people_tasks, m->face_state != GTAVI_FACE_S_IDLE ? GTAVI_HELD2_FACE : 0u)
+GTAVI_HELD(2, vehicle, m->veh_engine_keep.applied ? GTAVI_HELD2_VEH_ENGINE : 0u)
+GTAVI_HELD(2, vehicle, m->veh_gravity.applied ? GTAVI_HELD2_VEH_GRAVITY : 0u)
+GTAVI_HELD(2, syskb, m->sk_state != GTAVI_SK_S_IDLE ? GTAVI_HELD2_SYSKB : 0u)
+GTAVI_HELD(2, styles, gtavi_drunk_held(m) ? GTAVI_HELD2_DRUNK : 0u)
+GTAVI_HELD(2, pickup, m->pk_state != GTAVI_PK_S_NONE ? GTAVI_HELD2_PICKUP : 0u)
+GTAVI_HELD_THEN(2, vehicle_controls, gtavi_vctl_held(m))  // Vehicle > Controls
+GTAVI_HELD_THEN(2, vehicle_handling, gtavi_hdl_held(m))  // Vehicle > Handling
+GTAVI_HELD_THEN(2, atmosphere, gtavi_atmo_held(m))  // World > Atmosphere
+// Weapons
+GTAVI_HELD_THEN(2, weapons_shot_effects, (m->shot[GTAVI_SHOT_EXPLOSIVE].owned || m->shot_history[GTAVI_SHOT_EXPLOSIVE].count) ? GTAVI_HELD2_XR : 0u)
+GTAVI_HELD_THEN(2, weapons_shot_effects, (m->shot[GTAVI_SHOT_FIRE].owned || m->shot_history[GTAVI_SHOT_FIRE].count) ? GTAVI_HELD2_FIRE : 0u)
+GTAVI_HELD_THEN(2, visuals_ghost, gtavi_ghost_held(m))  // Player / Vehicle > See-Through
+// Weapons > Put Away
+GTAVI_HELD_THEN(2, weapons_stow, gtavi_weapon_stow_held(m) ? GTAVI_HELD2_STOW : 0)
+// Mod Shop
+GTAVI_HELD_THEN(2, mod_shop_paint, gtavi_paint_preview_held(m) ? GTAVI_HELD2_PAINT_PREVIEW : 0)
+// World > Clear Area: a claimed removal in flight
+GTAVI_HELD_THEN(2, world_clear, gtavi_clear_held(m))
+// roots
+GTAVI_HELD_THEN(2, spawning, (m->psp_task_root || m->obj_task_root) ? GTAVI_HELD2_GC_ROOT : 0u)
+
+#undef GTAVI_TICK
+#undef GTAVI_TICK_IF
+#undef GTAVI_TICK_WEAK
+#undef GTAVI_RELEASE
+#undef GTAVI_RELEASE_JOB
+#undef GTAVI_RELEASE_PAGE_JOB
+#undef GTAVI_RELEASE_PENDING
+#undef GTAVI_DROP
+#undef GTAVI_DROP_PENDING
+#undef GTAVI_HELD
+#undef GTAVI_HELD_THEN

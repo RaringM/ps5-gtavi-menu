@@ -1,0 +1,470 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) RaringM
+// The part of gtavi_worker_mem (menu/core/worker_core.h) that features/mod_shop works with. Included inside the structure.
+
+  // --- Vehicle paint: colours from the stock palette (catalog_paint.c), installed as item tokens
+  // on the vehicle the player drives.
+  uint64_t veh_data_lookup_fn;  // loader: data* fn(u32 [ent+0x9c]); 0 = paint unavailable
+  int32_t paint_request;        // GTAVI_PAINT_REQ_* waiting for the worker (0 = none)
+  int32_t paint_req_zone;       // zone of a SET request
+  int32_t paint_req_index;      // palette index of a SET request
+  int32_t paint_state;          // GTAVI_PAINT_IDLE / _VERIFY
+  int32_t paint_kind;           // running / last request: zone, or GTAVI_PAINT_KIND_RESTORE
+  int32_t paint_result;         // GTAVI_PAINT_R_* of the last request
+  uint32_t paint_result_tick;
+  // The palette's "Current" mark: each zone's palette index read from the car while a palette page
+  // asks. Sampled once per car, after every paint result, and again once GTAVI_PAINT_NOW_AGE_TICKS
+  // old, because a stock respray changes the car with no result of ours.
+  int32_t paint_now_idx[2];        // -1 = unknown or off-palette
+  int32_t paint_now_finish[2];     // finish index per zone, -1 = unknown, none or off the table
+  uint64_t paint_now_veh[2];       // the car the sample belongs to (0,0 = none)
+  uint32_t paint_now_result_tick;  // paint_result_tick when sampled (a later result resamples)
+  int32_t paint_now_want;          // a palette page asked since the last sample
+  uint32_t paint_now_tick;         // when the last sample was taken
+  uint32_t paint_outside;          // zone parts found changed outside the menu: no longer owed back
+  uint32_t paint_wait;             // frames left for the readback to match
+  int32_t paint_verify_zone;       // zone being verified
+  int32_t paint_part;              // GTAVI_PAINT_PART_* being verified
+  int32_t paint_restore_bit;       // the paint_ours bit a running restore step is putting back
+  uint32_t paint_expect;           // token the readback must return (0 = nothing installed)
+  int32_t paint_last_read;         // the last readback value (telemetry)
+  uint32_t paint_restore_mask;     // zones a running restore still has to put back
+  uint32_t paint_restore_only;     // the next restore's bits, when not all (0 = every owed one)
+  uint64_t paint_veh[2];           // vehicle the saved originals belong to (0,0 = none)
+  uint64_t paint_veh_ent;          // its CEntity* when they were saved (identity)
+  uint64_t paint_veh_model;        // a re-walk can find another model at the same address and id
+  uint32_t paint_veh_id;           // entity id at capture, not a later occupant of the same address
+  uint32_t paint_saved;        // bit z: zone z's three originals are held (colour, coat, finish)
+  uint32_t paint_ours;         // body color and finish, then the three rim color/coat pairs
+  uint32_t paint_bundle_held;  // a parent install still needs verification or rollback
+  uint32_t paint_bundle_cancelled;  // release or vehicle change during verification
+  uint32_t paint_bundle_restore;    // rollback phase flag and bits for the undo writes already sent
+  uint32_t paint_bundle_seen;       // the parent's children observed since it was sent
+  uint32_t paint_bundle_tick;       // tick when the parent or a rollback retry was submitted
+  uint32_t paint_bundle_retry;      // saved recovery slot plus one while Restore is retrying it
+  uint64_t paint_bundle_start_tsc;  // unclamped hardware counter when the attempt began
+  uint32_t paint_bundle_unconfirmed;  // bounded attempts whose cleanup could not be verified
+  uint32_t paint_bundle_unconfirmed_tick;
+  gtavi_paint_recovery paint_recovery[GTAVI_PAINT_RECOVERY_MAX];
+  gtavi_saved_paint_step paint_saved_step;
+  uint32_t paint_bundle_before[3][3];  // installed children before the parent install
+  uint32_t paint_orig[8];              // original colour token per zone (0 = nothing was installed)
+  uint32_t paint_cur[8];               // colour token we last installed per zone
+  uint32_t paint_orig_layer[8];        // original second-coat token per zone (0 = none)
+  uint32_t paint_cur_layer[8];         // second-coat token we last installed per zone (0 = removed)
+  uint32_t paint_orig_type[8];         // original finish token per zone (0 = none)
+  uint32_t paint_cur_type[8];          // finish token we last installed per zone
+  // What a zone of ours showed when last read (colour, coat, finish). It can still differ from
+  // paint_cur, the one asked for last, which can land late.
+  uint32_t paint_seen[8][3];
+  gtavi_paint_record paint_other;
+  uint32_t paint_layer_failures;  // colour requests whose second coat never read back
+  uint32_t paint_installs;        // install calls
+  uint32_t paint_removes;         // remove calls
+  uint32_t paint_readbacks;       // readback calls
+  // Row availability, sampled while the menu or a wheel with a paint slot is open in a vehicle.
+  uint64_t paint_ctx_ent;  // sampled vehicle identity
+  uint64_t paint_ctx_veh[2];
+  uint32_t paint_ctx_id;
+  int32_t paint_ctx_driver;      // 1 = the player is the driver (0 = not, or not sampled)
+  int32_t paint_ctx_mission;     // 1 = mission entity while the player is in a mission inventory
+  int32_t paint_ctx_flag;        // raw IS_ENTITY_A_MISSION_ENTITY of the sampled car (telemetry)
+  int32_t paint_ctx_script_ext;  // the car has a script extension: 1 / 0, -1 unknown (telemetry)
+  uint32_t paint_ctx_frames;
+  // Swatch: the RGB of one palette index per zone, read on request.
+  int32_t paint_rgb_want[2];   // index + 1 the detail card asked for (0 = none)
+  int32_t paint_rgb_index[2];  // index + 1 paint_rgb belongs to (0 = none)
+  int32_t paint_rgb_ok[2];     // 1 = read, 2 = the game has no colour for the token
+  uint32_t paint_rgb[2];       // 0xRRGGBB
+  uint64_t paint_rgb_out[3];   // the colour native's out cells (one dword written to each)
+  uint32_t paint_rgb_reads;
+#define GTAVI_PAINT_PAL_N \
+  250  // == GTAVI_PAINT_COLOUR_COUNT (catalog_paint.h; asserted in mod_shop_paint_palette.c)
+  // The palette browser's colours: the RGB of all palette entries from the game's fixed colour
+  // registry (an index is the same colour in both zones), up to GTAVI_PAINT_PAL_PER_TICK a tick
+  // once the browser asks. Entry: 0 = not read yet, GTAVI_PAINT_PAL_OK | 0xRRGGBB, or
+  // GTAVI_PAINT_PAL_NONE (no colour).
+  uint32_t paint_pal[GTAVI_PAINT_PAL_N];
+  uint32_t paint_pal_count;  // entries read (either outcome)
+  uint32_t paint_pal_next;   // the next index to read
+  int32_t paint_pal_want;    // 1 once the browser asked for the palette
+  // Colour preview: the highlighted colour is put on the car once the highlight rests, and the
+  // colour the zone had when the preview opened goes back when it ends any way but Cross. Bound to
+  // one car; the revert runs on it whoever drives. Never writes the originals Restore Original
+  // Paint uses.
+  int32_t paint_pv_state;  // GTAVI_PPV_* (IDLE = no preview)
+  int32_t paint_pv_zone;   // the zone it belongs to (0 body, 1 trim)
+  int32_t paint_pv_want;   // the picker's target this tick (-1 = none)
+  int32_t paint_pv_seen;   // the target being timed, and the ticks it has rested
+  uint32_t paint_pv_rest;
+  int32_t paint_pv_on;         // palette index the last preview change put on, read back (-1 none)
+  int32_t paint_pv_sent;       // palette index of the preview change in flight (-1 none)
+  int32_t paint_pv_back;       // palette index of the colour put back (-1 off the palette)
+  uint32_t paint_pv_back_tok;  // what the car had at open: the zone's colour and second coat
+  uint32_t paint_pv_back_layer;
+  uint32_t paint_pv_snap_ours;  // the menu's own record of the zone at open, put back with it
+  uint32_t paint_pv_snap_cur, paint_pv_snap_layer;
+  int32_t paint_pv_failed;       // palette index whose change did not read back (-1 none)
+  int32_t paint_pv_prev_kind;    // the last ordinary change (kind, zone, index), given back after
+  int32_t paint_pv_prev_req[2];  // a preview change reported
+  uint32_t paint_pv_retry_tick;  // UNRESOLVED: the tick of the last revert try
+  uint32_t paint_pv_retire_tick;
+  uint64_t paint_pv_retire_tsc;
+  uint32_t paint_pv_stuck, paint_pv_stuck_layer;  // last confirmed pair, not a pending revert
+  uint32_t paint_pv_posted[2];  // a submitted base or coat can land across a missed read
+  int32_t paint_pv_shown;       // palette index of the colour that stays, for the rows (-1 unknown)
+  int32_t paint_pv_dirty;       // 1 once a preview change was sent: the end owes a revert
+  int32_t paint_pv_keep;        // index + 1 Cross asked to keep (0 = none)
+  int32_t paint_pv_latch;       // 1 after a stop or a refused open: no new preview until the target
+                                // goes away
+  int32_t paint_pv_reverting;   // 1 while the revert's change runs (the bound-car target)
+  int32_t paint_pv_result;      // GTAVI_PPV_R_* of the last preview end
+  uint32_t paint_pv_result_tick;
+  uint64_t paint_pv_veh[2];  // the car (both handle words) and its CEntity* at open
+  uint64_t paint_pv_ent;
+  uint32_t paint_pv_id;
+  uint32_t paint_pv_opens, paint_pv_sets, paint_pv_keeps, paint_pv_reverts, paint_pv_still_on;
+  // A queued or active bundle owns this target through rollback. Between bundles it identifies
+  // the last applied paint row, even when Keep needed no write and Restore belongs to another car.
+  uint64_t paint_bundle_veh[2];
+  uint64_t paint_bundle_ent;
+  uint64_t paint_bundle_ped;        // whose press it is: only they get the change or its undo
+  uint64_t paint_bundle_driver[2];  // both handle words at the press
+  uint64_t paint_req_veh[2];        // the bound vehicle for a queued request, or (0,0)
+  uint64_t paint_restore_req_ent;   // entity bound to a queued row, preview or Restore request
+  uint32_t paint_req_id;
+  uint32_t paint_bundle_id;
+  // Remove Tracker (shares paint's one change a frame). Results use GTAVI_PAINT_R_*.
+  int32_t tracker_request;
+  int32_t tracker_state;  // GTAVI_PAINT_IDLE / _VERIFY
+  int32_t tracker_result;
+  uint32_t tracker_result_tick;
+  uint32_t tracker_wait;
+  uint64_t tracker_veh[2];       // the vehicle the remove ran on
+  uint32_t tracker_token;        // the token removed
+  int32_t tracker_last_read;     // the last readback of the category
+  uint32_t tracker_removes;      // remove calls
+  uint64_t tracker_ctx_veh[2];   // row availability sample (menu open, in a vehicle)
+  int32_t tracker_ctx_token;     // its readback: 0 = none fitted, -1 = unreadable
+  uint32_t tracker_ask_gen;      // car generation of the question (0 none, ~0 the car changed)
+  uint32_t paint_pv_enabled;     // the loader enabled the colour preview
+  uint32_t build_raw_enabled;    // diagnostic: unlisted build tokens allowed
+  uint32_t livery_fix_enabled;   // diagnostic: the livery paint fix
+  uint64_t tracker_note_veh[2];  // the car the "has a tracker" notice was shown for
+  uint32_t tracker_notes;
+
+  // --- Vehicle parts browser. A bounded read-only walk of the customization registries lists the
+  // parts that fit the vehicle the player drives (its recipe list and every component-registry
+  // option list of its model), grouped by category into slots. Installs and restores go through the
+  // paint item natives, one change at a time, verified by readback.
+  int32_t vp_enabled;         // loader: 1 = the walk and the parts API may run (0: "not available")
+  int32_t vp_diag_walk;       // loader (diagnostic): walk on each menu open while driving
+  uint64_t vp_item_reg_addr;  // loader: GTAVI_VEH_ITEM_REGISTRY_PTR_LIVE
+  uint64_t vp_comp_reg_addr;  // loader: GTAVI_VEH_COMPONENT_REGISTRY_PTR_LIVE
+  uint64_t vp_preset_reg_addr;  // loader: GTAVI_VEH_PRESET_REGISTRY_PTR_LIVE
+  uint64_t vp_res_base_addr;    // loader: GTAVI_VEH_RESOURCE_BASE_PTR_LIVE
+  uint64_t vp_item_vtable;      // expected entry vtables (guards; 0 = not checked)
+  uint64_t vp_comp_vtable;
+  uint64_t vp_preset_vtable;
+  int32_t vp_want;   // the browser asked for the list (sticky until the walk ends)
+  int32_t vp_state;  // GTAVI_VP_* (walk)
+  int32_t vp_fail;   // GTAVI_VP_F_* of the last walk that failed (0 = none)
+  uint32_t
+      vp_gen;  // bumps when the slots and parts are published again, never on an installed mark
+  uint32_t vp_bind_gen;      // bumps when a walk binds another vehicle or character
+  uint64_t vp_bind_last[2];  // the handle, entity id, model and ped of the last bind
+  uint32_t vp_bind_last_id;
+  uint64_t vp_bind_last_model;
+  uint64_t vp_bind_last_ped;
+  gtavi_perf vp_rb_perf;        // cycles of each VEH_ITEM_GET_INSTALLED call (gtavi_item_read)
+  gtavi_perf vp_tick_perf;      // cycles of the whole parts section per tick while it has work
+  uint32_t vp_digest_calls;     // gtavi_vparts_digests / _installed_tokens passes
+  uint32_t vp_digest_visits;    // token-cache entries those passes visited
+  uint32_t vp_rb_budget_stops;  // ticks whose readbacks stopped early for the cycle budget
+  uint32_t vp_rb_deferred;  // ticks whose parts work waited: another thread held the native mutex
+  uint32_t vp_defer_run;    // consecutive deferred ticks (capped: the walk never starves)
+  int32_t vp_rf_active;     // capture: a fresh readback pass of every category is running
+  uint32_t vp_rf_next;      // next category it reads
+  uint32_t vp_rf_gen;       // vp_gen when it completed
+  uint32_t vp_rf_tick;      // tick it completed (0 = never)
+  uint32_t vp_reread_cat;   // category a page wants read again (0 = none)
+  uint32_t vp_reread_gen;   // vp_gen it was asked in (the request ends with that list)
+  // The vehicle the cache and the walk belong to.
+  uint64_t vp_veh[2];
+  uint64_t vp_ent;           // CEntity* at the bind
+  uint64_t vp_ped;           // player CPed* at the bind (a character switch drops the cache)
+  uint64_t vp_model;         // [[ent+0x20]+0x60]
+  uint32_t vp_id;            // u32 [ent+0x9c]
+  uint32_t vp_recipe;        // u32 [data+0x2e0] (0 = none, or unreadable)
+  int32_t vp_stock_rec;      // index into vp_stock for this vehicle (-1 = none)
+  uint32_t vp_check_frames;  // kit-change check period counter (cache ready)
+  // Registry snapshot at the bind, compared each walk tick (a change restarts the walk).
+  uint64_t vp_base;
+  uint64_t vp_item_reg, vp_item_offs;
+  uint64_t vp_comp_reg, vp_comp_offs;
+  uint64_t vp_preset_reg, vp_preset_offs;
+  uint32_t vp_item_n, vp_comp_n, vp_preset_n;
+  int32_t vp_item_sorted;  // the game's own binary-search condition held at the bind
+  // Walk cursors.
+  uint32_t vp_cursor;           // next entry of the registry being scanned
+  uint32_t vp_walk_incomplete;  // discovery lost an option source; not a count of missing slots
+  uint64_t vp_list;             // option list being resolved (u32 tokens)
+  uint32_t vp_list_n;           // its count
+  uint32_t vp_list_i;           // next index
+  int32_t vp_list_from_recipe;  // the list is the recipe's (vp_recipe_parts counts its tokens)
+  int32_t vp_ret_state;         // the scan RESOLVE returns to
+  uint32_t vp_rb_next;          // next category to read back
+  int32_t vp_prev_open;   // on the previous tick: 1 menu, 2 wheel (a failed walk retries on open)
+  uint32_t vp_shop_tick;  // the tick after a one-press shop row last asked for the parts
+  // Telemetry. One tick reads at most about GTAVI_VPARTS_READS_PER_TICK +
+  // GTAVI_VPARTS_READS_UNIT.
+  uint32_t vp_walks;            // walks started
+  uint32_t vp_walk_ticks;       // ticks the last walk took
+  uint32_t vp_reads;            // reads by the last walk
+  uint32_t vp_reads_tick;       // reads this tick
+  uint32_t vp_reads_max;        // most reads in one tick (lifetime)
+  uint32_t vp_restarts;         // registry snapshot changed mid-walk
+  uint32_t vp_bad_ptr;          // pointers or counts refused by a guard (last walk)
+  uint32_t vp_comp_seen;        // component entries examined (last walk)
+  uint32_t vp_comp_match;       // ... of this vehicle's model
+  uint32_t vp_vtable_miss;      // entries skipped for a vtable other than expected
+  uint32_t vp_hashes;           // option tokens examined
+  uint32_t vp_item_miss;        // ... not resolved (the walk's, and later label lookups)
+  uint32_t vp_left_out;         // ... named by the lists, with no item in the registry
+  uint32_t vp_left_tok;         // the first of those (0 = none)
+  uint32_t vp_lost_tok;         // the first option whose item could not be read (0 = none)
+  uint32_t vp_excluded;         // ... in a paint or tracker category
+  uint32_t vp_dropped;          // ... or categories / slots refused for capacity
+  uint32_t vp_drop_cat_tokens;  // tokens refused because the category table was full
+  uint32_t vp_drop_parts;       // tokens refused because the part table was full
+  uint32_t vp_drop_slots;       // slots refused because the slot table was full
+  uint32_t vp_key_ok;           // item definitions whose +0x08 equals the token
+  int32_t vp_recipe_found;      // 1 = the recipe entry was found
+  uint32_t vp_recipe_parts;     // tokens kept from the recipe list (they come first)
+  uint32_t vp_recipe_checked;   // diagnostic: recipe-check native calls on those tokens
+  uint32_t vp_recipe_ok;        // ... that answered 1
+  // The cache: tokens and category index.
+  uint32_t vp_n;     // tokens
+  uint32_t vp_ncat;  // categories met
+  uint32_t vp_nslots;
+  uint32_t vp_cat[GTAVI_VPARTS_MAX_CATS];
+  uint16_t vp_cat_count[GTAVI_VPARTS_MAX_CATS];
+  uint8_t vp_cat_shop[GTAVI_VPARTS_MAX_CATS];     // the shops with a choice found in each category
+  int32_t vp_cat_read[GTAVI_VPARTS_MAX_CATS];     // the category's readback at the walk's end
+  uint16_t vp_slot_cat[GTAVI_VPARTS_MAX_SLOTS];   // slot -> category index
+  int16_t vp_slot_inst[GTAVI_VPARTS_MAX_SLOTS];   // installed index (-1 none)
+  int16_t vp_slot_stock[GTAVI_VPARTS_MAX_SLOTS];  // as-found index (-1 none)
+  uint32_t vp_tok[GTAVI_VPARTS_MAX_PARTS];
+  uint8_t vp_shop[GTAVI_VPARTS_MAX_PARTS];   // matched Story Mode shop rules by walked token
+  uint16_t vp_tcat[GTAVI_VPARTS_MAX_PARTS];  // the part's category index
+  uint32_t vp_unlisted[GTAVI_VPARTS_MAX_PARTS / 32u];  // bit set: from a readback, not the lists
+  // One request at a time (shares paint's one change a frame).
+  int32_t vp_req;  // GTAVI_VP_REQ_* waiting for the worker
+  int32_t vp_req_slot;
+  uint32_t vp_req_index;
+  int32_t vp_op;  // GTAVI_VP_REQ_* running or last run
+  int32_t vp_op_slot;
+  int32_t vp_op_verify;   // 1 while the readback is polled
+  uint32_t vp_op_wait;    // frames left
+  uint64_t vp_op_veh[2];  // the vehicle the change ran on (the readback polls it)
+  uint32_t vp_op_cat;
+  uint32_t vp_op_token;   // installed or removed token
+  uint32_t vp_op_expect;  // the readback that completes it
+  int32_t vp_op_before;   // the readback before the change
+  int32_t vp_op_noop;     // 1 = the last DONE needed no change (already right)
+  int32_t vp_result;      // GTAVI_VP_R_* of the last request
+  uint32_t vp_result_tick;
+  uint32_t vp_result_gen;  // vp_gen when it was reported (a later list change hides it)
+  int32_t vp_last_read;
+  uint32_t vp_installs;
+  uint32_t vp_removes;
+  uint32_t vp_readbacks;
+  // The livery paint read: zones 0 and 1's colour, coat and finish (z * 3 + 0, 1, 2) before a
+  // livery change, GTAVI_VP_LV_SETTLE frames after it settled, and as long again when those two
+  // differ. 0xffffffff = not read.
+  uint32_t vp_lv_before[6], vp_lv_after[6], vp_lv_again[6];
+  uint32_t vp_lv_cat;       // the livery category changed
+  int32_t vp_lv_req;        // its GTAVI_VP_REQ_*
+  int32_t vp_lv_slot;       // its slot
+  int32_t vp_lv_state;      // GTAVI_VP_LV_*
+  uint32_t vp_lv_wait;      // frames to the next read
+  uint32_t vp_lv_brackets;  // reads completed (DONE)
+  uint64_t vp_lv_veh[2];    // the car read
+  uint64_t vp_lv_ent;
+  uint32_t vp_lv_paint_tick;  // paint_result_tick at the change (a paint result after it spoils the
+                              // read)
+  // Livery diagnostic: the paint record's bits a livery change took (paint_ours form), and the
+  // paint restore that follows a livery Restore As Found (GTAVI_VP_LV_CHAIN_*).
+  uint32_t vp_lv_owed;
+  uint32_t vp_lv_conflict;  // bits the livery changed on paint the player owns (not taken)
+  int32_t vp_lv_chain;
+  int32_t vp_lv_chain_slot;
+  uint32_t vp_lv_chain_tick;  // paint_result_tick when the restore was asked
+  gtavi_vparts_stock vp_stock[GTAVI_VPARTS_STOCK_VEH];
+  // Saved-configuration apply (gtavi_vparts_apply): the batch, its cursor and its outcome.
+  uint32_t vpb_cat[GTAVI_VPARTS_MAX_SLOTS];
+  uint32_t vpb_tok[GTAVI_VPARTS_MAX_SLOTS];
+  uint8_t vpb_kind[GTAVI_VPARTS_MAX_SLOTS];  // GTAVI_VPARTS_FIT / _EMPTY / _AS_FOUND
+  uint8_t vpb_out[GTAVI_VPARTS_MAX_SLOTS];   // GTAVI_VPC_* per choice
+  uint8_t
+      vpb_why[GTAVI_VPARTS_MAX_SLOTS + 2];  // the reason of each step's outcome, paint zones last
+  int32_t vpb_paint[2];                     // palette index per zone (-1 = leave)
+  int32_t vpb_paint_out[2];                 // GTAVI_VPC_* per zone (-1 = not requested)
+  uint64_t vpb_ent;  // the vehicle's CEntity* at the post (identity with vpb_veh)
+  // Spawn This Build (gtavi_build_spawn): the saved build is copied at the request, spawned with
+  // the player seated, walked, and applied through gtavi_vparts_apply to the new car.
+  int32_t bs_state;   // GTAVI_BS_*
+  int32_t bs_result;  // GTAVI_BS_R_* of the last request (0 = none)
+  uint32_t bs_result_tick;
+  uint32_t bs_req_tick;     // the request (a spawn result older than this is not ours)
+  uint32_t bs_wait;         // ticks in the walk / apply phase
+  int32_t bs_spawn_result;  // GTAVI_SPAWN_R_* of its spawn
+  int32_t bs_why;           // GTAVI_BS_W_*: why a spawned car got no parts batch (NOT_APPLIED)
+  uint64_t bs_model;
+  int32_t bs_paint[2];
+  uint32_t
+      bs_n;  // parts copied for the apply (into gtavi_bs_cat / gtavi_bs_tok, mod_shop_builds.c)
+  uint64_t bs_veh[2];  // the spawned car
+  // Factory comparison cache (gtavi_factory_compare): one result per preset, valid for one parts
+  // state.
+  uint32_t fc_state[2];      // the parts state it was computed for (0 = none)
+  uint32_t fc_counts[2][4];  // listed, matching, differing, unknown
+  uint32_t vpb_n;
+  uint32_t vpb_i;          // next step: choices 0..n-1, then paint zones n, n+1
+  int32_t vpb_active;      // 1 while the batch runs
+  int32_t vpb_posted;      // 1 while a change it posted is unfinished
+  uint64_t vpb_veh[2];     // the vehicle it applies to
+  uint32_t vpb_done;       // steps applied or already right (choices and paint zones)
+  uint32_t vpb_failed;     // steps missing, refused, failed or unverified
+  int32_t vpb_first_fail;  // GTAVI_VP_R_* of the first failure, or what a restore had no record of
+  int32_t vpb_result;      // GTAVI_VPB_DONE, _INCOMPLETE or _CANCELLED once finished (0 = none)
+  uint32_t vpb_result_tick;
+  uint32_t vpb_bind_gen;  // a later parts walk must still describe the same vehicle and player
+  // --- Saved builds: the driven model, and the save, rename and delete requests.
+  uint64_t sb_model_veh[2];   // the vehicle the cached model belongs to
+  uint64_t sb_model;          // GET_ENTITY_MODEL on it, once per vehicle while the menu is open
+  uint32_t sb_model_reads;    // GET_ENTITY_MODEL calls (diagnostic: once per vehicle)
+  int32_t sb_save_request;    // 1 while a save waits for its capture
+  uint64_t sb_save_veh[2];    // the vehicle the save started on (it must still be that one)
+  uint32_t sb_save_ticks;     // ticks the save has waited for its readings
+  int32_t sb_delete_request;  // build index + 1
+  int32_t sb_rename_request;  // build index + 1
+  char sb_rename_text[GTAVI_PREFS_NAME_MAX];  // the new name, already cleaned (name_copy)
+  int32_t sb_rename_index;                    // the build the last rename went to
+  int32_t sb_result;                          // GTAVI_SB_R_* of the last save or delete
+  uint32_t sb_room;  // GTAVI_SB_R_NO_ROOM: parts the store had free for this build
+  uint32_t sb_result_tick;
+  int32_t sb_result_index;   // the build saved
+  int32_t sb_unread;         // GTAVI_SB_R_UNREAD: slots or paint items the last pass could not read
+  const char* sb_reason;     // the parts browser's reason when a save was refused (static text)
+  int32_t sb_paint_read[2];  // palette index per zone the last save read (-1 = unknown)
+  uint32_t sb_saves;         // builds saved (diagnostic)
+  // Restore Original Paint's own record, kept when a later change replaces paint_result: presses,
+  // presses dropped for another running change, steps run, the last outcome (GTAVI_PAINT_R_*; 0 =
+  // none yet) and the paint_ours mask it started from.
+  uint32_t paint_restore_asks;
+  uint32_t paint_restore_drops;
+  uint32_t paint_restore_steps;
+  int32_t paint_restore_result;
+  uint32_t paint_restore_from;
+  uint32_t paint_restore_pending;  // locally restored bits awaiting the whole car's final check
+  // Finish and material outcomes by catalog index (bit i of word i / 32): which entries read back
+  // and which did not.
+  uint32_t paint_fin_ok[3];
+  uint32_t paint_fin_fail[3];
+  int32_t paint_fin_index;  // 1 + the finish being applied (0 = none)
+  // After a finish read back, what the zone's colour category reads (raw token, and its palette
+  // index or -1): whether a material leaves a colour Saved Builds can record.
+  uint32_t paint_fin_colour_tok[2];
+  int32_t paint_fin_colour_pal[2];
+  int32_t paint_fin_colour_for[2];  // 1 + the finish index that reading followed (0 = none yet)
+  // A saved build's paint item (GTAVI_PAINT_REQ_RAW): the category's token as saved, put back as it
+  // is (0 = what is fitted comes off).
+  uint32_t paint_raw_token;
+  int32_t paint_raw_part;  // GTAVI_PAINT_PART_*
+  // The build batch's first GTAVI_VPB_MISS_KEEP missing steps: the category and why
+  // (GTAVI_VPB_MISS_*).
+  uint32_t vpb_miss_cat[8];
+  uint8_t vpb_miss_why[8];
+  uint32_t vpb_miss_tok[8];  // the saved token of each kept miss (0 for an empty or as-found step)
+  uint32_t vpb_miss_n;
+  uint32_t sb_paint_items;  // paint categories the last save kept as items (0..15)
+  // Part names. A part's name key comes from the game's item database (GET_VALUE(item id,
+  // GTAVI_PN_NAME_TYPE, 0, 0); 0 = none: the part stays numbered) and its text from the on-demand
+  // idb_vehiclemod block, requested under a script of the game while a part page or a paint name is
+  // shown and deleted after under the same one.
+  int32_t pn_enabled;   // loader: 1 = offered
+  uint32_t pn_ui_tick;  // tick_count + 1 at the last part or paint mark, or 0 when cleared
+  int32_t pn_state;     // GTAVI_PN_S_*
+  int32_t pn_ours;      // 1 while the menu holds a request of its own on the block
+  uint64_t pn_thread;   // the script the request was made under: it is given back under the same
+  uint32_t pn_owner;    // ... and that script's id
+  uint32_t pn_wait;     // ticks waited for a script or for the block (GTAVI_PN_WAIT_TICKS at most)
+  uint32_t pn_load_ticks;  // ticks the last load took (0 = not seen)
+  uint32_t pn_requests;
+  uint32_t pn_refused;  // requests that returned 0, and updates without a script to pin one to
+  uint32_t pn_timeouts;
+  uint32_t pn_deletes;
+  int32_t pn_release_end;  // GTAVI_PN_END_*: how the last release ended
+  int32_t pn_after;        // is-loaded read after the last delete (meaningful once pn_deletes > 0)
+  uint32_t pn_others;      // page visits that found the block held by someone else
+  uint32_t pn_keys;        // GET_VALUE calls that gave a name key
+  uint32_t pn_no_key;      // ... that gave 0 (no name in the catalog)
+  uint32_t pn_last_item;   // the last item id asked, and its key
+  uint32_t pn_last_key;
+  uint32_t pn_misses_cleared;  // cached misses dropped when the block came in
+  int32_t vpb_refusal;         // GTAVI_VPA_X_*: why gtavi_vparts_apply last refused
+  uint32_t vpb_refusal_tick;   // tick_count of that refusal
+  uint32_t paint_raw_noop;     // the last saved-build paint item was already fitted (no change)
+  uint32_t vpb_paint_lost;     // paint items that read back, then no longer did at the batch's end
+  int32_t vpb_origin;          // GTAVI_VPB_FROM_*: which row started the batch
+  uint32_t vpb_post_step;      // the step whose change is posted
+  uint32_t vpb_matched_coat;   // coat observed with an already-matching base, not owned
+  uint64_t vpb_model;          // the model a saved build was saved on (0 = not a saved build)
+  uint32_t vpb_verify_i;  // restore scan, then final batch check (separate base and coat reads)
+  uint32_t vpb_retry_i;   // the retry pass's cursor: each part step that failed, looked at again
+  uint32_t vpb_retries;   // part steps looked at again after a failed readback
+  uint32_t vpb_late;      // of those, read back right without a second change
+  uint32_t vpb_restore_paint;  // the whole car's restore: its paint step is still to run, or ran
+  uint32_t vpb_put_back;    // the whole car's restore: 0 before its second read, then 1 + next step
+  uint32_t vpb_missed_cat;  // the whole car's restore: first slot its final read found different
+  uint32_t vpb_missed_more;  // and how many more that read found different
+  // A saved token the car's list does not offer, installed once on the build's own model when its
+  // item names the saved category (tried, read back, not read back).
+  uint32_t vpb_raw_tried, vpb_raw_read, vpb_raw_not;
+  uint32_t vpb_raw_mask[(GTAVI_VPARTS_MAX_SLOTS + 31u) / 32u];  // steps installed that way
+  uint32_t vp_remove_enabled;  // loader: 1 with GTAVI_ARM_DIAG_PARTREMOVE
+  // Installed-item scan (GTAVI_ARM_DIAG_PAINTSCAN; read only): every GTAVI_PSCAN_PERIOD ticks, in a
+  // vehicle the paint rows accept, the installed token of each category in a fixed list.
+  int32_t pscan_enabled;   // loader: 1 only in that diagnostic
+  uint32_t pscan_n;        // categories in the last pass (the list's length)
+  uint32_t pscan_cat[32];  // GTAVI_PSCAN_MAX: the category asked, in list order
+  uint32_t pscan_tok[32];  // the getter's raw return for it
+  uint32_t pscan_gen;      // complete passes
+  uint32_t pscan_tick;     // tick_count of the last pass
+  uint64_t pscan_veh[2];   // the vehicle the last pass read
+  uint32_t pscan_calls;    // getter calls the scan made (its own count)
+  // Finish hovers share the paint preview's bound car, colour/coat baseline and one-change gate.
+  uint64_t paint_pv_model;
+  uint32_t paint_pv_back_type, paint_pv_fitted_type, paint_pv_posted_type;
+  uint8_t paint_pv_finish;
+  uint8_t paint_pv_conflict;   // the siblings changed: observe only, never reconstruct or retry
+  uint8_t paint_pv_wait_move;  // Keep ends the hover, not the visit to this row
+  // Run-time paint names: the game's text first, the built-in or numbered name while it is not
+  // available.
+  uint8_t names_rt_enabled;       // loader: 1 = offered
+  uint8_t names_rt_resident;      // the last residency sample, GTAVI_NAMES_RT_R_* bits
+  uint16_t names_rt_samples;      // residency samples taken (stops at 0xffff)
+  uint32_t names_rt_resolved;     // paint name lookups the game's text answered (every frame)
+  uint32_t names_rt_fallback;     // ... that showed the built-in or numbered name instead
+  uint64_t sb_driver_generation;  // played character at the displayed driver sample
+  uint64_t sb_save_generation;    // owner of the pending capture
+  uint64_t sb_save_model;
+  uint32_t sb_save_car;     // paint context generation at the press
+  uint32_t sb_model_car;    // paint context generation of the cached model
+  uint32_t sb_save_livery;  // this save overlapped a livery paint restore
+  // The pending notification follows the parts request. Its paint receipt can outlive that list.
+  struct {
+    uint8_t phase;
+    uint8_t partial;  // the last paint result covered only part of the livery restore
+  } vp_lv_notice;

@@ -1,0 +1,246 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) RaringM
+// What the loader binds into the worker memory for this game build: one row a binding, in the
+// order the loader sets them. Not a header: arm_fill_mem (src/loader/arm/worker_arm.c) defines
+// both macros, includes it by target.h's GTAVI_TARGET_BINDINGS and undefines them after.
+//
+//   GTAVI_BIND(FLAG, field, value)            mem.field = value in a build with GTAVI_ARM_<FLAG>;
+//                                             ALWAYS: in every build
+//   GTAVI_BIND2(FLAG_A, FLAG_B, field, value) the same, in a build with either flag
+//
+// The default build sets HUD_PRESENTER. In a GTAVI_BIND2 row with HUD_PRESENTER, the DIAG_ flag
+// makes no difference to that binding. It can still enable other rows, as DIAG_HANDLING does for
+// Engine Power. See core/arms.def for which fields control menu availability.
+//
+// A value is a literal or a name a header of this directory defines whatever the flags. A binding
+// that computes, loops, is nested in another condition or sets a member of a member stays code in
+// arm_fill_mem.
+
+GTAVI_BIND(ALWAYS, mask_up, GTAVI_MENU_MASK_UP)
+GTAVI_BIND(ALWAYS, mask_down, GTAVI_MENU_MASK_DOWN)
+GTAVI_BIND(ALWAYS, mask_left, GTAVI_MENU_MASK_LEFT)
+GTAVI_BIND(ALWAYS, mask_right, GTAVI_MENU_MASK_RIGHT)
+GTAVI_BIND(ALWAYS, mask_select, GTAVI_MENU_MASK_SELECT)
+GTAVI_BIND(ALWAYS, mask_back, GTAVI_MENU_MASK_BACK)
+GTAVI_BIND(ALWAYS, mask_toggle, GTAVI_MENU_MASK_TOGGLE)
+GTAVI_BIND(ALWAYS, mask_fav, GTAVI_MENU_MASK_FAV)
+GTAVI_BIND(ALWAYS, mask_card, GTAVI_MENU_MASK_CARD)  // turns the detail card's pages
+GTAVI_BIND(ALWAYS, mask_wheel, GTAVI_MENU_MASK_WHEEL)
+// L1 / R1 taps: previous / next section
+GTAVI_BIND(ALWAYS, mask_sect_prev, GTAVI_MENU_MASK_SECT_PREV)
+GTAVI_BIND(ALWAYS, mask_sect_next, GTAVI_MENU_MASK_SECT_NEXT)
+GTAVI_BIND(ALWAYS, game_timer_ms_addr, GTAVI_GAME_TIMER_MS_LIVE)
+// The player, the lookup of the running script, and God Mode. God Mode has to be released before
+// the hooks are removed or it stays on the ped until a reload.
+GTAVI_BIND(ALWAYS, player_ped_global, GTAVI_PLAYER_PED_GLOBAL_LIVE)
+GTAVI_BIND(ALWAYS, entity_resolver, GTAVI_ENTITY_RESOLVER_LIVE)
+GTAVI_BIND(ALWAYS, script_tls_offset, GTAVI_SCRIPT_TLS_HOLDER_OFFSET)
+GTAVI_BIND(ALWAYS, god_write_enabled, 1)
+// Teleport to Waypoint
+GTAVI_BIND(ALWAYS, waypoint_state_ptr, GTAVI_WAYPOINT_STATE_PTR_LIVE)
+// Natural weather and Teleport to Objective: the persist index readback (read-only) and the blip
+// pool the objective walk reads (read-only).
+GTAVI_BIND(ALWAYS, weather_persist_addr, GTAVI_WEATHER_PERSIST_INDEX_LIVE)
+GTAVI_BIND(ALWAYS, blip_pool_ptr_addr, GTAVI_BLIP_POOL_PTR_LIVE)
+// The inventory's failure value (the weapon give and the cash edit read it) and its transaction
+// slot table.
+GTAVI_BIND(ALWAYS, inv_fail_value_addr, GTAVI_INV_FAIL_VALUE_LIVE)
+GTAVI_BIND(ALWAYS, inv_txn_slots_addr, GTAVI_INV_TXN_SLOTS_LIVE)
+// The inventory registry and the weapon-item vtable, for the trunk read's guarded raw reads.
+GTAVI_BIND(ALWAYS, inv_registry_addr, GTAVI_INV_REGISTRY_PTR_LIVE)
+GTAVI_BIND(ALWAYS, inv_weapon_vtable, GTAVI_INV_WEAPON_ITEM_VTABLE_LIVE)
+// Clear Area
+GTAVI_BIND2(DIAG_CLEAR, HUD_PRESENTER, clear_enabled, 1)
+// Part category to None (read, then remove, as the game's scripts do)
+GTAVI_BIND(DIAG_PARTREMOVE, vp_remove_enabled, 1)
+// Put Away and Apply Exactly
+GTAVI_BIND(HUD_PRESENTER, put_away_enabled, 1)
+// The Respray colour preview: the swatch pickers repaint the car while browsing.
+GTAVI_BIND2(DIAG_PAINTPV, HUD_PRESENTER, paint_pv_enabled, 1)
+// A saved build's token that the car's list does not offer; without this such a step is reported
+// missing.
+GTAVI_BIND(DIAG_BUILDRAW, build_raw_enabled, 1)
+// The paint a livery change took becomes owed paint, and a livery Restore As Found puts it back;
+// without this the livery paint read is only published.
+GTAVI_BIND(DIAG_LIVERY, livery_fix_enabled, 1)
+// Telekinesis
+GTAVI_BIND(DIAG_TK, tk_enabled, 1)
+// Vehicle Weapons
+GTAVI_BIND(DIAG_VW, vw_enabled, 1)
+// Crowd Panic (off: the flee flag was sent every frame and nobody fled)
+GTAVI_BIND(DIAG_PANIC, panic_enabled, 1)
+// Rows held back because their effect was not seen (Anchor)
+GTAVI_BIND(DIAG_PARKED, parked_enabled, 1)
+// Give into the inventory: the Weapon Browser's Add brings an owned weapon back into the carried
+// inventory.
+GTAVI_BIND2(DIAG_WGI, HUD_PRESENTER, wgi_enabled, 1)
+// Teleport screen fade
+GTAVI_BIND(DIAG_FADE, fade_enabled, 1)
+GTAVI_BIND(DIAG_FADE, fade_mgr_addr, GTAVI_FADE_MANAGER_PTR_LIVE)
+// Aim getters side by side (read only: which one names the aim target in which state)
+GTAVI_BIND(DIAG_AIM, aim_diag_enabled, 1)
+// People: an empty player group is set up again by the game's own routine.
+GTAVI_BIND(DIAG_REGROUP, ac_group_setup_fn, GTAVI_PLAYER_GROUP_SETUP_LIVE)
+GTAVI_BIND(DIAG_REGROUP, ac_owner_comp_fn, GTAVI_PED_EFFECT_ROW_LOOKUP_LIVE)
+GTAVI_BIND(DIAG_REGROUP, ac_wanted_comp_fn, GTAVI_WANTED_PLAYER_COMP_LIVE)
+// Changes to how followers behave, each switched on its own
+GTAVI_BIND(DIAG_PEOPLE_FOLLOW, ac_p_follow_on, 1)
+GTAVI_BIND(DIAG_PEOPLE_COMPANION, ac_p_companion_on, 1)
+GTAVI_BIND(DIAG_PEOPLE_FLEE, ac_p_flee_on, 1)
+GTAVI_BIND(DIAG_PEOPLE_FLEE, ac_p_block_comp_fn, GTAVI_PED_BLOCK_COMP_LOOKUP_LIVE)
+GTAVI_BIND(DIAG_PEOPLE_FLEE, ac_p_keep_comp_fn, GTAVI_PED_KEEP_COMP_LOOKUP_LIVE)
+GTAVI_BIND(DIAG_PEOPLE_ALLY, ac_p_ally_on, 1)
+GTAVI_BIND(DIAG_PEOPLE_SPAWN, ac_p_spawn_nogroup_on, 1)
+// Part names: the item database's name keys and the on-demand text block they live in, held while
+// the part pages are open.
+GTAVI_BIND2(DIAG_PARTNAMES, HUD_PRESENTER, pn_enabled, 1)
+// Run-time names. Respray, Spawn Options and Saved Builds show the game's text for each colour and
+// finish, holding the part names' text block while they show; Character Studio takes its headings,
+// garment names and learned Search from the game too.
+GTAVI_BIND2(DIAG_NAMES_RT, HUD_PRESENTER, names_rt_enabled, 1)
+// Installed-item scan (read only: the installed token of the paint categories and the stock
+// shop's slots on the vehicle in use). Compiled only into its own diagnostic blob.
+GTAVI_BIND(DIAG_PAINTSCAN, pscan_enabled, 1)
+// First person carried into vehicles. A vehicle where the override does not hold is handed back.
+GTAVI_BIND2(DIAG_FPVEH, HUD_PRESENTER, fp_vehicle_enabled, 1)
+// Persistent weapon give: the Weapon Browser's Give and Give All Weapons. A give is persistent and
+// has no undo; the menu asks before each one.
+GTAVI_BIND2(DIAG_GIVE, HUD_PRESENTER, wgive_enabled, 1)
+// Player > Money > Add / Set Pocket Cash (the add-item op of currency_cash). A save change once the
+// game saves; the menu asks before each one.
+GTAVI_BIND2(DIAG_MONEY, HUD_PRESENTER, money_edit_enabled, 1)
+// Player > Stats > Raise: the paired capacity update of the game's scripts, through the
+// character-context setter. A save change once the game saves; the menu asks before each one.
+GTAVI_BIND2(DIAG_STATS, HUD_PRESENTER, stats_edit_enabled, 1)
+// Nearest-ped search probe (queries only; nothing claimed or changed)
+GTAVI_BIND(DIAG_SEARCH, sp_enabled, 1)
+// Vehicle > Paint. The customization data lookup guards every install / remove (the natives
+// dereference its result unchecked); 0 = paint off.
+GTAVI_BIND(ALWAYS, veh_data_lookup_fn, GTAVI_VEH_CUSTOM_DATA_LOOKUP_LIVE)
+// Top Speed: the speed component, read as the setter's own path does.
+GTAVI_BIND(ALWAYS, veh_speed_lookup_fn, GTAVI_VEH_SPEED_COMP_LOOKUP_LIVE)
+// Roots for the script objects that the creators return (game_vm.c): People > Spawn and World >
+// Objects
+GTAVI_BIND(ALWAYS, gc_pin_fn, GTAVI_GC_ROOT_PIN_LIVE)
+GTAVI_BIND(ALWAYS, gc_release_fn, GTAVI_GC_ROOT_RELEASE_LIVE)
+GTAVI_BIND(ALWAYS, gc_roots, GTAVI_GC_ROOTS_LIVE)
+GTAVI_BIND(ALWAYS, gc_domain_tls, GTAVI_GC_DOMAIN_TLS_OFFSET)
+// People: the steps by which the game reads a group, taken when the player's group reads empty.
+GTAVI_BIND(ALWAYS, ac_group_row_fn, GTAVI_PED_GROUP_ROW_LOOKUP_LIVE)
+GTAVI_BIND(ALWAYS, ac_group_table, GTAVI_PED_GROUP_TABLE_LIVE)
+GTAVI_BIND(ALWAYS, ac_health_comp_fn, GTAVI_PED_HEALTH_COMP_LOOKUP_LIVE)
+// IS_PED_ON_FOOT reads a component without a check, so the worker looks it up before every call.
+GTAVI_BIND(ALWAYS, ped_comp_lookup_fn, GTAVI_PED_COMP_LOOKUP_LIVE)
+GTAVI_BIND(ALWAYS, ped_gait_comp_fn, GTAVI_PED_GAIT_COMP_LOOKUP_LIVE)  // not used any more
+// Fighting Style: the component that holds the style's key and bit
+GTAVI_BIND(ALWAYS, ped_brawl_comp_fn, GTAVI_PED_BRAWL_COMP_LOOKUP_LIVE)
+// Ride in Front: the component that holds the seat index
+GTAVI_BIND(ALWAYS, ped_transport_comp_fn, GTAVI_PED_TRANSPORT_COMP_LOOKUP_LIVE)
+GTAVI_BIND(ALWAYS, map_fog_init, GTAVI_MAP_FOG_INIT_LIVE)  // the map reveals' readiness
+GTAVI_BIND(ALWAYS, ped_anim_comp_lookup_fn, GTAVI_PED_ANIM_COMP_LOOKUP_LIVE)
+// Zero Gravity: the second component that must exist before its native is called
+GTAVI_BIND(ALWAYS, veh_gravity_class_fn, GTAVI_VEH_GRAVITY_CLASS_LOOKUP_LIVE)
+// Vehicle parts: the registries and their entry vtables. The Parts page, a capture or Spawn This
+// Build can request a walk. The parts diagnostic also requests one on menu open while driving.
+GTAVI_BIND(ALWAYS, vp_item_reg_addr, GTAVI_VEH_ITEM_REGISTRY_PTR_LIVE)
+GTAVI_BIND(ALWAYS, vp_comp_reg_addr, GTAVI_VEH_COMPONENT_REGISTRY_PTR_LIVE)
+GTAVI_BIND(ALWAYS, vp_preset_reg_addr, GTAVI_VEH_PRESET_REGISTRY_PTR_LIVE)
+GTAVI_BIND(ALWAYS, vp_res_base_addr, GTAVI_VEH_RESOURCE_BASE_PTR_LIVE)
+GTAVI_BIND(ALWAYS, vp_item_vtable, GTAVI_VEH_ITEM_VTABLE_LIVE)
+GTAVI_BIND(ALWAYS, vp_comp_vtable, GTAVI_VEH_COMPONENT_VTABLE_LIVE)
+GTAVI_BIND(ALWAYS, vp_preset_vtable, GTAVI_VEH_PRESET_VTABLE_LIVE)
+GTAVI_BIND(ALWAYS, vp_enabled, 1)
+GTAVI_BIND(DIAG_PARTS, vp_diag_walk, 1)  // also walk on each menu open while driving
+// The card picture. It streams only while a vehicle card's Picture page is shown and is released on
+// page change, close and retirement.
+GTAVI_BIND(ALWAYS, preview_on, 1)
+// draw the held picture as a textured quad
+GTAVI_BIND(TEX_DRAW, tex2_draw_on, 1)
+// People > Spawn through the managed ped creator: the Task is rooted and its identity claimed
+// directly. A live type hash other than the pinned one creates nothing.
+GTAVI_BIND2(DIAG_PEDTASK, HUD_PRESENTER, psp_task, 1)
+GTAVI_BIND2(DIAG_PEDTASK, HUD_PRESENTER, psp_task_hash_expect, GTAVI_PED_TASK_TYPE_HASH)
+// Weapon pickup: one rifle pickup of the game, pinned
+GTAVI_BIND(DIAG_PICKUP, pk_enabled, 1)
+// Chauffeur ride-end comparison: on alternate rides an end by itself sends no wheel wait.
+GTAVI_BIND(DIAG_RIDE, ch_diag_ab, 1)
+// Ride With Them comparison: alternate holds re-assert the player's no-auto-shuffle flag (51) when
+// it reads 0 while riding.
+GTAVI_BIND(DIAG_PCF51, ac_ride_pcf_ab, 1)
+// Explosive Rounds reads its bit through the ped component. Fire Rounds and periodic sampling
+// also require the shot-effect diagnostic.
+GTAVI_BIND2(DIAG_SFX, HUD_PRESENTER, ped_effect_row_fn, GTAVI_PED_EFFECT_ROW_LOOKUP_LIVE)
+GTAVI_BIND(DIAG_SFX, sfx_enabled, 1)
+// World > Atmosphere: Waves, Water Level and Lightning Strike. Each global is read before and after
+// each write.
+GTAVI_BIND2(DIAG_ATMO, HUD_PRESENTER, atmo_wave_addr, GTAVI_WAVE_OVERRIDE_STATE_LIVE)
+GTAVI_BIND2(DIAG_ATMO, HUD_PRESENTER, atmo_water_addr, GTAVI_WATER_LEVEL_OFFSET_ADDR_LIVE)
+GTAVI_BIND2(DIAG_ATMO, HUD_PRESENTER, bolt_state_addr, GTAVI_LIGHTNING_STATE_ADDR_LIVE)
+// World > Atmosphere: Puddles and Wet Roads (no visible effect observed)
+GTAVI_BIND(DIAG_ATMO, atmo_puddle_addr, GTAVI_PUDDLE_OVERRIDE_ADDR_LIVE)
+GTAVI_BIND(DIAG_ATMO, atmo_wet_addr, GTAVI_ROAD_WETNESS_ADDR_LIVE)
+// Vehicle > Handling: Gear Limit and the Forward Gears reading. The gear native has no null check,
+// so the worker never calls it without reading this leaf first.
+GTAVI_BIND2(DIAG_HANDLING, HUD_PRESENTER, veh_gear_comp_fn, GTAVI_VEH_GEAR_COMP_LOOKUP_LIVE)
+// Vehicle > Handling: Engine Power (no felt effect observed; its lane is one additive term of a
+// value the game rebuilds, gameplay-params.h)
+GTAVI_BIND(DIAG_HANDLING, veh_power_comp_fn, GTAVI_VEH_POWER_COMP_LOOKUP_LIVE)
+// People > Play As (spawning.h GTAVI_PA_*). Play As a Model also needs the person creator above.
+GTAVI_BIND2(DIAG_PLAYAS, HUD_PRESENTER, pa_enabled, 1)
+GTAVI_BIND(DIAG_STUDIO, cs_pool_addr, GTAVI_CS_POOL_LIVE)  // Character Studio read side
+GTAVI_BIND(DIAG_STUDIO, cs_registry_addr, GTAVI_CS_REGISTRY_ROOT_LIVE)
+GTAVI_BIND(DIAG_STUDIO, cs_auto, 1)  // one read-only census and capture after arming
+// Wardrobe Witness: snapshots on request (read only). The pinned reader of the fitted items stays
+// off (csw_fitted_on): what it needs of the calling script is not known.
+GTAVI_BIND(DIAG_STUDIO, csw_on, 1)
+// Character Studio applies on a press. DIAG_STUDIO_APPLY without DIAG_STUDIO_MANUAL also starts
+// the identity check automatically.
+GTAVI_BIND2(DIAG_STUDIO_APPLY, HUD_PRESENTER, cs_pool_addr, GTAVI_CS_POOL_LIVE)
+GTAVI_BIND2(DIAG_STUDIO_APPLY, HUD_PRESENTER, cs_registry_addr, GTAVI_CS_REGISTRY_ROOT_LIVE)
+GTAVI_BIND(DIAG_STUDIO_APPLY, cs_auto, 1)
+GTAVI_BIND2(DIAG_STUDIO_APPLY, HUD_PRESENTER, cs_apply_on, 1)
+// 0 = observe the token only
+GTAVI_BIND2(DIAG_STUDIO_APPLY, HUD_PRESENTER, cs_type_hash_expect, GTAVI_CS_STREAM_TYPE_HASH)
+// the automatic job prepares and releases; nothing is applied
+GTAVI_BIND(DIAG_STUDIO_PREPARE, cs_apply_prepare_only, 1)
+// The clip store: the animation catalog opens dictionaries by hash.
+GTAVI_BIND(ALWAYS, ar_store_addr, GTAVI_CLIPSTORE_LIVE)
+// Animations in Memory (its tables are full size only in this blob)
+GTAVI_BIND(DIAG_ANIMREG, ar_snapshot_on, 1)
+// one automatic snapshot and a few held reads (read-only observation)
+GTAVI_BIND(DIAG_ANIMREG, ar_auto, 1)
+// Vehicle spawner
+GTAVI_BIND(ALWAYS, veh_pool_ptr_addr, GTAVI_VEH_POOL_PTR_LIVE)
+// The ped pool, read only: Nearby People and Looked At walk it.
+GTAVI_BIND(ALWAYS, ped_pool_ptr_addr, GTAVI_PED_POOL_PTR_LIVE)
+GTAVI_BIND(ALWAYS, veh_create_fn, GTAVI_VEH_CREATE_LIVE)
+GTAVI_BIND(ALWAYS, entity_guid_fn, GTAVI_ENTITY_GUID_LIVE)
+GTAVI_BIND(ALWAYS, native_lock_fn, GTAVI_NATIVE_LOCK_LIVE)
+GTAVI_BIND(ALWAYS, native_unlock_fn, GTAVI_NATIVE_UNLOCK_LIVE)
+GTAVI_BIND(ALWAYS, native_mutex_addr, GTAVI_NATIVE_MUTEX_LIVE)
+// the worker samples its thread id like the lock
+GTAVI_BIND(ALWAYS, tls_tid_neg, GTAVI_TLS_THREAD_ID_NEG)
+GTAVI_BIND(ALWAYS, tls_ready_neg, GTAVI_TLS_READY_NEG)
+// Delete Spawned Vehicles
+GTAVI_BIND(ALWAYS, veh_delete_fn, GTAVI_ENTITY_DELETE_LIVE)
+GTAVI_BIND(ALWAYS, veh_destroy_guard_fn, GTAVI_ENTITY_DESTROY_GUARD_LIVE)
+GTAVI_BIND(ALWAYS, entity_pool_table_addr, GTAVI_ENTITY_POOL_TABLE_LIVE)
+GTAVI_BIND(ALWAYS, script_ext_type_addr, GTAVI_SCRIPT_EXT_TYPE_ID_LIVE)
+GTAVI_BIND(ALWAYS, spawn_enabled, 1)
+GTAVI_BIND(ALWAYS, spawn_seat, 1)
+GTAVI_BIND(DIAG_SPAWN, pool_check_enabled, 1)
+// World > Objects uses the managed creator. A zero type hash observes the Task type without creating
+// anything.
+GTAVI_BIND2(DIAG_OBJECTS, HUD_PRESENTER, obj_enabled, 1)
+GTAVI_BIND2(DIAG_OBJECTS, HUD_PRESENTER, obj_type_hash_expect, GTAVI_OBJ_TASK_TYPE_HASH)
+// Display names through the engine's text lookup
+GTAVI_BIND(ALWAYS, text_fn, GTAVI_TEXT_LOOKUP_LIVE)
+GTAVI_BIND(ALWAYS, text_lang_addr, GTAVI_TEXT_LANGUAGE_ADDR_LIVE)
+GTAVI_BIND(ALWAYS, street_label_fn, GTAVI_STREET_LABEL_FN_LIVE)
+GTAVI_BIND(ALWAYS, pad_layout_addr, GTAVI_PAD_LAYOUT_ADDR_LIVE)
+// The "menu loaded" tip, shown once through the game's help popup when the HUD is ready
+GTAVI_BIND(ALWAYS, help_text_fn, GTAVI_HELP_TEXT_FN_LIVE)
+GTAVI_BIND(ALWAYS, hud_object_ptr, GTAVI_HUD_OBJECT_PTR_LIVE)
+GTAVI_BIND(ALWAYS, hud_init_guard, GTAVI_HUD_INIT_GUARD_LIVE)
+GTAVI_BIND(ALWAYS, help_history_ptr, GTAVI_HELP_HISTORY_PTR_LIVE)
+GTAVI_BIND(ALWAYS, tip_delay_ticks, 300)

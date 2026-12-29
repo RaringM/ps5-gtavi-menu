@@ -1,0 +1,318 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) RaringM
+// The part of gtavi_worker_mem (menu/core/worker_core.h) that features/spawning works with. Included inside the structure.
+
+  // Actor spawning.
+  uint64_t ped_pool_ptr_addr;   // loader: the ped pool pointer
+  uint32_t psp_owner_changed;   // deletes attempted after the home changed (refusal expected)
+  int32_t psp_state;            // GTAVI_PSP_*
+  uint64_t psp_model;
+  float psp_pos[4];  // validated position (x, y, z, w) and heading below
+  float psp_heading;
+  uint32_t psp_frames;
+  int32_t psp_req_id;  // the manager's request id (never submitted twice)
+  uint32_t psp_unclaimed;      // spawns submitted and never claimed (a ped may exist, not ours)
+  uint64_t psp_observed_h[2];  // the last observed candidate's handle (readout; never acted on)
+  uint32_t psp_spawns, psp_deletes, psp_delete_unverified;
+  // The managed ped creator: the request returns the ped's identity, so a claim needs no pool
+  // search.
+  uint32_t psp_task;              // loader: spawn through CREATE_PED_TASK instead of the manager
+  uint64_t psp_task_hash_expect;  // loader: type #1303's descriptor hash (0 = observe only)
+  uint32_t psp_task_token;        // the derived type token at the last spawn (0 = failed)
+  uint32_t psp_task_fail;         // gtavi_vm_type_token's failure step
+  uint64_t psp_task_hash;         // the live descriptor hash behind the token
+  uint64_t psp_task_addr;         // the Task of the running spawn
+  uint64_t psp_task_result[2];    // its 16-byte identity once terminal
+  uint32_t psp_task_wait;         // ticks waited for the Task
+  uint32_t psp_task_done_wait;    // ticks a terminal Task stayed empty
+  uint32_t psp_task_creates;      // creator calls (one per spawn at most)
+  uint32_t psp_task_root;         // the Task's GC root slot + 1 while it is polled (0 = none)
+  uint32_t psp_task_empty;        // terminal Tasks that returned no identity (a ped may exist)
+  uint32_t psp_observed;          // candidates that passed every check and were only observed
+
+  // Model streaming: one outstanding request at most. REQUEST and RELEASE are keyed to the current
+  // script, so both run with the home thread.
+  uint64_t stream_model;     // model of the outstanding request (0 = none)
+  int32_t stream_state;      // GTAVI_STREAM_*
+  int32_t stream_result;     // GTAVI_STREAM_R_* of the last request
+  uint32_t stream_frames;    // frames spent loading
+  uint32_t stream_requests;  // REQUEST_MODEL calls
+  uint32_t stream_releases;  // release calls
+
+  // --- Vehicle spawner. spawn_enabled 0 = off, and the Spawn Vehicle row says why.
+  int32_t spawn_enabled;
+  int32_t pool_check_enabled;  // diagnostic: compare the pool with the natives once per menu open
+  uint64_t veh_pool_ptr_addr;  // address of the vehicle pool pointer
+  uint64_t veh_create_fn;      // route 2: int fn(req*, closures*, int* status)
+  uint64_t entity_guid_fn;     // void fn(ent*, u32 out[4], int mode)
+  uint64_t native_lock_fn;     // the native mutex bracket around route 2
+  uint64_t native_unlock_fn;
+  uint64_t native_mutex_addr;
+  uint32_t tls_tid_neg;    // loader: the thread id's offset below fs:0 (0 = not sampled)
+  uint32_t tls_ready_neg;  // loader: the TLS-ready byte's offset below fs:0
+  uint64_t game_tid;     // the game thread's id as the native mutex records an owner (0 = unknown)
+  int32_t spawn_state;   // GTAVI_SPAWN_*
+  int32_t spawn_result;  // GTAVI_SPAWN_R_* of the last request
+  uint32_t spawn_result_tick;
+  uint32_t spawn_player_id;  // packed player entity id at the press, before streaming
+  uint64_t spawn_request;    // model asked for (0 = none)
+  uint64_t spawn_model;      // model being spawned
+  int32_t spawn_seat;        // seat the player afterwards (preference)
+  int32_t spawn_ahead_m;     // distance ahead for the pending request (0 = the default)
+  uint32_t spawn_frames;
+  int32_t spawn_status;  // route 2 status of the last call (5 = submitted)
+  int32_t spawn_req_id;  // route 2 return for status 5
+  float spawn_pos[3];
+  float spawn_heading;  // radians
+  uint32_t spawn_snap_cap;
+  uint32_t spawn_found_slot;
+  uint32_t spawn_found_id;
+  uint32_t spawn_found_seen;  // consecutive frames the candidate held
+  uint64_t spawn_handle[2];   // handle of the last spawned vehicle
+  uint32_t spawn_count;
+  // Telemetry of the last spawn, read from its pool entry at the find.
+  int32_t spawn_pop_field;  // (u32 [ent+0xe8] >> 18) & 0xf; -1 = none seen (valid once a create was
+                            // accepted)
+  int32_t spawn_script_ext;  // script extension present: 1, 0, or -1 = undecidable
+  int32_t spawn_mission;     // IS_ENTITY_A_MISSION_ENTITY on its handle (-1 = unbound)
+  // Tracker clean-up at the find (not stolen, no wanted influence, owned by the player).
+  int32_t spawn_clean_calls;   // setter calls made for the last spawn (4 when all are bound)
+  int32_t spawn_stolen_after;  // the stolen getter after them: 0, 1, or -1 = unbound
+  uint32_t spawn_entry_id;     // catalog entry the last request came from (presentation; 0 = none)
+  int32_t spawn_for_build;     // Spawn This Build: seat the player, skip Spawn Colour (one request)
+  uint32_t spawn_tracked;      // entries in use in spawn_list
+  uint32_t spawn_prune_next;   // next spawn_list entry the periodic existence check reads
+  gtavi_spawned_veh spawn_list[GTAVI_SPAWN_LIST_MAX];
+  // Engine delete: loader-bound, 0 = unavailable.
+  uint64_t veh_delete_fn;           // bool fn(CEntity*): destroy-ring push with the guard bit
+  uint64_t veh_destroy_guard_fn;    // data* fn(u32 [ent+0x9c]): the guard bit's component
+  uint64_t entity_pool_table_addr;  // pool* per entity type (the push derives the slot from it)
+  uint64_t script_ext_type_addr;    // u32: the script extension type id
+  // Delete Spawned Vehicles: every tracked vehicle that still exists and that the player is not in,
+  // at most one a frame, each checked to be gone.
+  int32_t del_request;
+  int32_t del_result;  // GTAVI_DEL_R_* of the last batch
+  uint32_t del_tick;
+  uint32_t del_wait;       // frames left for DOES_ENTITY_EXIST to report it gone
+  uint32_t del_calls;      // stock DELETE_VEHICLE calls
+  uint64_t del_handle[2];  // DELETE_VEHICLE's in/out handle storage (cell 0 points here)
+  uint64_t del_target[2];  // the vehicle being deleted (verified by its existence)
+  int32_t del_active;      // a batch is running
+  int32_t del_index;       // spawn_list entry the batch is at
+  int32_t del_stage;       // GTAVI_DEL_STAGE_* of the vehicle being deleted
+  int32_t del_path;        // GTAVI_DEL_PATH_* of the last vehicle
+  int32_t del_pop_before;  // its population field before the stock claim (-1 = not read)
+  int32_t del_pop_after;   // ... after SET_ENTITY_AS_MISSION_ENTITY (-1 = not called)
+  int32_t del_ext_before;  // its script extension (1, 0, -1) before the claim
+  int32_t del_ext_after;   // ... after the claim (-2 = not read)
+  int32_t del_engine_ret;  // last engine delete return: 1 pushed, 0 already queued, -1 none
+  uint32_t del_engine_calls;
+  int32_t del_refused;     // GTAVI_DEL_REFUSE_* of the last vehicle not touched
+  uint32_t del_n_deleted;  // batch summary
+  uint32_t del_n_gone;
+  uint32_t del_n_inside;
+  uint32_t del_n_failed;
+  uint8_t spawn_req[0xb0];                    // route 2 request (minimum 0xac bytes read)
+  uint8_t spawn_closures[96];                 // three all-zero closures
+  uint32_t spawn_snap[GTAVI_SPAWN_SNAP_MAX];  // packed ids per slot before the create (0 = free)
+  // Spawn Options (spawn_seat above is Spawn Inside), kept in prefs.settings (GTAVI_PREFS_SPAWN_*).
+  // The menu writes them and sets spawn_prefs_dirty; the worker copies them into the prefs block
+  // and restores them once before the first menu step.
+  int32_t spawn_delete_prev;  // Delete Previous Spawn: retire the last spawn once it is vacated
+  int32_t spawn_engine_on;    // Engine On: SET_VEHICLE_ENGINE_ON(1, 1, 0) after the seat
+  int32_t spawn_colour;       // 0 = the original paint, n = primary palette index n - 1
+  int32_t spawn_prefs_dirty;  // a choice changed since the last mirror
+  // Delete Previous Spawn: bit i = delete spawn_list[i] once the player is out of it, through the
+  // Delete Spawned Vehicles path.
+  uint32_t spawn_retire_mask;
+  int32_t spawn_retire_batch;  // the running delete batch is a Delete Previous one
+  uint32_t spawn_retired;      // previous spawns deleted
+  uint32_t spawn_retire_failed;
+  uint32_t spawn_engine_calls;  // Engine On calls made at a find
+  // Spawn Colour: a paint request posted once the player drives the new spawn (bound to it).
+  uint64_t spawn_paint_veh[2];       // the spawn the colour is for (0,0 = none pending)
+  uint64_t spawn_option_generation;  // player who requested the delayed options
+  int32_t spawn_paint_index;         // palette index to post
+  uint32_t spawn_paint_wait;         // frames left to post it
+  int32_t spawn_paint_result;        // GTAVI_SPAWN_PAINT_*
+  // Remove Tracker on Spawn: once the player drives the new spawn, the ordinary request runs on it.
+  // No tracker fitted is not a failure.
+  int32_t spawn_untrack;          // the preference (default on)
+  uint64_t spawn_untrack_veh[2];  // the spawn it is for (0,0 = none pending)
+  uint32_t spawn_untrack_wait;    // frames left to post it
+  int32_t spawn_untrack_result;   // GTAVI_SPAWN_PAINT_* (the same posted / expired states)
+  uint64_t tracker_req_veh[2];    // spawn binding through readback; zero for manual removal
+  uint32_t tracker_from_spawn;    // owner of the current tracker request or receipt
+  uint32_t spawn_untrack_tick;    // last wait expiry or cancellation
+  uint32_t spawn_bare_req;      // this spawn request takes no seat and no Spawn Options (a trailer)
+  uint32_t spawn_bare;          // ...the running spawn (copied at its start)
+  uint32_t spawn_seatless_req;  // this spawn request never seats the player (a towed catalog entry)
+  uint32_t spawn_seatless;      // ...the running spawn (copied at its start)
+  uint32_t spawn_last_seatless;  // belongs to spawn_handle, preserved across bare hitches
+  uint32_t spawn_last_player;    // spawn_player_id of that spawn
+  // --- World > Objects. One spawn at a time: model request, the creator (a Task), then the Task's
+  // result checked (exists, same model, near the point) before it is owned. Every operation names
+  // an entry by id and checks it again in the frame it runs. Retirement deletes what the menu owns;
+  // GTAVI_HELD_OBJECTS until each is resolved.
+  int32_t obj_enabled;            // loader: 0 = the page is locked
+  int32_t obj_preset;             // the spawn in flight
+  uint64_t obj_type_hash_expect;  // loader: the pinned type #1443 hash (0 = observe the token only)
+  int32_t obj_state;              // GTAVI_OBJ_S_*
+  int32_t obj_req_preset;         // the menu's request: preset + 1 (0 = none)
+  uint64_t obj_model;
+  float obj_target[4];  // the requested point (x, y, z) and the player's heading (radians)
+  uint32_t obj_type_token;
+  uint32_t obj_type_fail;    // GTAVI_TEX2_F_* of the token derivation
+  uint64_t obj_type_hash;    // the live descriptor hash of type #1443 (telemetry)
+  uint64_t obj_task;         // the creator's Task as returned (telemetry; polled via the root)
+  uint32_t obj_task_root;    // its GC root slot + 1 while it is polled (0 = none)
+  uint32_t obj_wait;         // ticks waited for the Task result
+  uint32_t obj_done_wait;    // ticks seen in the terminal state with no identity yet
+  uint32_t obj_empty;        // telemetry: Tasks that finished empty
+  uint32_t obj_quarantined;  // telemetry: returned identities of another model
+  uint64_t obj_req_h[2];     // the player's handle at the press (the submit rechecks it) ...
+  uint64_t obj_req_ptr;      // ... and CPed*
+  uint64_t
+      obj_quarantine[2];  // the last returned identity of another model (recorded, never touched)
+  uint64_t obj_quarantine_model;
+  uint64_t obj_result[2];    // the last 16 bytes read at Task +0x28
+  int32_t obj_spawn_result;  // GTAVI_OBJ_R_* of the last spawn
+  uint32_t obj_spawn_tick;
+  gtavi_obj_entry obj_list[GTAVI_OBJ_MAX];
+  uint32_t obj_count;  // entries in use
+  int32_t obj_op_req;  // the menu's operation request (GTAVI_OBJ_OP_*; 0 = none)
+  uint32_t obj_op_req_id;
+  int32_t obj_op_req_arg;
+  int32_t obj_op;  // the operation being verified (GTAVI_OBJ_OP_*; 0 = none)
+  uint32_t obj_op_id;
+  uint32_t obj_op_wait;        // ticks left in its readback window
+  float obj_op_target[4];      // expected position (x, y, z) or heading ([3]); freeze in [0]
+  uint64_t obj_del_handle[2];  // the copy DELETE_OBJECT receives by address (it may clear it)
+  uint64_t obj_del_target[2];  // the identity whose disappearance is awaited
+  int32_t obj_op_result;       // GTAVI_OBJ_R_* of the last operation
+  int32_t obj_op_result_kind;  // GTAVI_OBJ_OP_* it belongs to
+  uint32_t obj_op_result_id;   // the entry it belongs to (0 = Delete All)
+  uint32_t obj_op_tick;
+  int32_t obj_batch;         // GTAVI_OBJ_BATCH_*, 0 none
+  uint32_t obj_next_id;      // last session serial given
+  uint32_t obj_batch_mask;   // entries the batch has still to visit
+  uint32_t obj_batch_total;  // members when it began: what it reports on
+  uint32_t obj_batch_done;   // the batch so far: deleted, already gone, not confirmed
+  uint32_t obj_batch_gone;
+  uint32_t obj_batch_failed;
+  uint32_t obj_all_off_tick;  // the Restore All press (its all_off_tick) already answered
+  uint32_t obj_prune_next;
+  uint32_t obj_creates;             // creator calls
+  uint32_t obj_owned_total;         // results taken into the list
+  uint32_t obj_deletes;             // DELETE_OBJECT calls
+  uint32_t obj_delete_confirmed;    // disappearances observed after our delete
+  uint32_t obj_delete_unconfirmed;  // windows that ended with the object still there
+  uint32_t obj_vanished;            // entries dropped because the object was gone or replaced
+  uint32_t obj_abandoned;           // Task results never received (an object may exist, not ours)
+  uint32_t obj_retire_unconfirmed;  // owned at retirement and not confirmed gone
+
+  // --- People > Play As (GTAVI_PA_* in spawning.h). ---
+  int32_t pa_enabled;         // loader: 0 = the rows are locked
+  uint32_t pa_req;            // GTAVI_PA_REQ_* from the menu (consumed by the worker)
+  uint32_t pa_req_actor;      // exact managed subject of a pending Take, zero for Nearby or nearest
+  int32_t pa_state;           // GTAVI_PA_S_*, for the readout: the worker never reads it
+  int32_t pa_result;          // GTAVI_PA_R_* of the last outcome
+  int32_t pa_model_wait;      // Play As a model: 1 while its spawn runs (then the take is posted)
+  uint32_t pa_model_id;       // the actor id that spawn will get
+  uint32_t pa_model_tick;     // when it was asked
+  uint32_t pa_model_takes;    // takes posted for a created character
+  uint32_t pa_model_refused;  // created characters removed because their take was refused
+  int32_t pa_last;            // the row it belongs to: GTAVI_PA_REQ_TAKE or _RETURN
+  uint32_t pa_tick;           // when it settled
+  uint32_t pa_frames;         // readback ticks left after a transfer (for the readout)
+  int32_t pa_cause;           // GTAVI_PA_CAUSE_* of the running or waiting return
+  int32_t pa_return_wait;  // an owed automatic return waits for pa_block (and T current): 1 + cause
+  uint32_t pa_block;       // the held bits that refused (or keep waiting) the last request
+  uint32_t pa_auto_sent;   // the loss of T has asked for its automatic return
+  uint32_t pa_route;       // GTAVI_PA_ROUTE_*
+  uint64_t pa_p[2];        // the original protagonist P: both handle words
+  uint64_t pa_p_ptr;       // P's CPed* (the player-ped global at the snapshot)
+  uint64_t pa_p_model;     // P's model at the snapshot (a return needs the same model)
+  uint64_t pa_t[2];        // the subject T: both handle words
+  uint64_t pa_t_ptr;       // T's CPed* (entity resolver)
+  uint64_t pa_t_model;     // T's model
+  uint64_t pa_seen[2];     // the player handle at the last readback (telemetry)
+  uint64_t pa_seen_ptr;    // the player CPed* at the last readback (telemetry)
+  uint32_t pa_sends;       // transfers sent (telemetry)
+  int32_t pa_last_bool;    // the last transfer's Boolean (telemetry; never the verdict)
+  uint32_t pa_verified;    // readbacks that matched the expected ped (telemetry)
+  // How long a transfer takes (telemetry). Index 0 = the last take, 1 = the last return.
+  int32_t pa_sw_direct[2];  // GTAVI_PA_SW_*: the player pointer straight after the call
+  uint32_t pa_sw_ticks[2];  // updates from the call to the first reading of its ped (0 = not seen)
+  uint32_t pa_read;         // GTAVI_PA_READ_*: who the last update read as the player
+  uint32_t pa_p_gone;       // P was shown gone in that update
+  uint32_t pa_take_at;      // the tick of the take's call
+  uint32_t pa_return_at;    // the last return's call, until P reads: twice its tick + 1 (0 = none)
+  int32_t pa_index;         // GET_PLAYER_INDEX at the take (must be 0); every transfer passes it
+  // Read-only, for the readout: P's selected item GUID at the take, when the return verifies and
+  // GTAVI_PA_EQ_SETTLE ticks later (the transfer can submit equipment work on the incoming ped).
+  uint32_t pa_eq_before[4];   // P's selected GUID just before the take
+  uint32_t pa_eq_back[4];     // ... in the tick the return verified
+  uint32_t pa_eq_settled[4];  // ... GTAVI_PA_EQ_SETTLE ticks later
+  int32_t pa_eq_before_st;    // GTAVI_PA_EQ_* of each sample
+  int32_t pa_eq_back_st;
+  int32_t pa_eq_settled_st;
+  int32_t pa_eq_cmp;    // GTAVI_PA_EQ_CMP_*: before against settled
+  uint64_t pa_eq_p[2];  // P's handle for the settled sample (pa_p is forgotten at the return)
+  // A Take Control of a chosen person (Nearby People): the subject the press saw. 0 = the nearest.
+  uint64_t pa_req_h[2];
+  uint64_t pa_req_ptr;
+  uint64_t pa_req_model;
+  // Who has control, read-only and for the readout, never a verdict: while T is verified as the
+  // player and the menu is closed, who the game reads as a player and who moves with the left
+  // stick.
+  int32_t pa_cw_t_player;  // IS_PED_A_PLAYER(T) at the last sample: 1, 0; -1 = not read
+  int32_t pa_cw_p_player;  // IS_PED_A_PLAYER(P)
+  int32_t pa_cw_back_t;    // the same two read when the return verifies (P expected 1, T 0)
+  int32_t pa_cw_back_p;
+  uint32_t pa_cw_samples;  // menu-closed ticks sampled while possessed
+  uint32_t pa_cw_stick;    // of those, with the left stick past the deadzone
+  uint32_t pa_cw_idle;     // of those, with the stick centred
+  float pa_cw_t_stick;     // metres T moved over stick ticks (one-tick steps over 5 m ignored)
+  float pa_cw_t_idle;      // metres T moved over centred ticks
+  float pa_cw_p_stick;     // metres P moved over stick ticks
+  float pa_cw_t_xyz[3];    // the last positions sampled (pa_cw_have bit 0 T, bit 1 P)
+  float pa_cw_p_xyz[3];
+  uint32_t pa_cw_have;
+  int32_t pa_cw_verdict;  // GTAVI_PA_CW_*: recomputed every sample
+  // The current player's Story key (STORY_CHARACTER_KEY, read only; 0 = none or unbound) at the
+  // take, on the first possessed sample and when the return verifies. Never part of a verdict.
+  int64_t pa_key_take;
+  int64_t pa_key_in;
+  int64_t pa_key_back;
+  uint32_t pa_key_reads;
+  // CHANGE_PLAYER_PED moves neither ped, but Story scripts can park the protagonist far away.
+  // If a verified return finds P more than GTAVI_PA_HOME_M from the starting point, request a
+  // teleport back unless one is running. The teleport reports its own result.
+  float pa_p_home[3];     // P's position at the take
+  float pa_home_dist;     // metres from it when the return verified
+  int32_t pa_home;        // GTAVI_PA_HOME_*
+  uint32_t pa_home_sent;  // teleports asked for (telemetry)
+  // One accepted People spawn, through the created person's first join. The model alone cannot tell
+  // a lookalike from a catalog entry or a Play As request.
+  uint32_t psp_join_id;
+  uint32_t psp_reply_tick;
+  int32_t psp_reply;
+  uint8_t psp_source;
+  uint32_t psp_stream_request;  // stream_requests at admission, not the model's identity
+  // Play As a Model (spawning_play_as.c): the request, its copy and the copy's removal.
+  uint64_t pa_model_hash;   // the model asked for
+  uint64_t psp_by[2];       // who asked for the person spawn in hand, whichever row it is from:
+  uint64_t psp_by_ptr;      // both handle words and the CPed*
+  uint64_t pa_model_entry;  // the model entry Take Control's result is for (0 = another take)
+  gtavi_pa_copy pa_body;    // the copy of the take in hand, from its transfer to its return
+  // The copies that are to go, each at its place on the roster, so none takes the place of another
+  // that is still there.
+  gtavi_pa_copy pa_leaving[GTAVI_ACTORS_MAX];
+  uint32_t pa_copy_req;    // the copy the queued take is for (0 = an ordinary take)
+  uint32_t pa_back_id;     // the copy the last return came back from (0 = none)
+  uint32_t pa_notify;      // 1: the running request may still notify (one toast per request)
+  int32_t pa_model_saved;  // a newer model result displaced by a late take
+  uint32_t pa_model_saved_tick;
+  uint32_t pa_eq_wait;        // ticks left to the settled sample (0 = none due)
+  uint64_t psp_creation_ptr;  // the creation's address as first read

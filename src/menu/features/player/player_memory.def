@@ -1,0 +1,458 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) RaringM
+// The part of gtavi_worker_mem (menu/core/worker_core.h) that features/player works with. Included inside the structure.
+
+  // --- God Mode: who the player is. While god_requested is set the worker reads the local player's
+  // CPed every frame and records what it saw. ---
+  uint64_t player_ped_global;  // address of the CPed* global (0 => feature disabled)
+  int32_t god_requested;       // God Mode toggle state (written by its bound row)
+  int32_t god_identity_ok;     // last read: player ped present and byte[p+0x30]==3
+  uint64_t god_ped_ptr;        // last read: CPed* (*(void**)player_ped_global), 0 if not ready
+  int32_t god_ped_type;        // last read: byte[p+0x30] (3 = ped)
+  uint32_t god_read_count;     // frames the read-only identity path ran with a non-null ped
+  float god_pos[3];            // last read: raw [p+0x70] translation (confirm it tracks movement)
+
+  // The same player through GET_PLAYER_PED(0), resolved back to a CEntity*, which must equal
+  // god_ped_ptr. Both addresses 0: skipped.
+  uint64_t entity_resolver;   // handle -> CEntity* resolver (rdi = &handle, returns CEntity*)
+  uint64_t god_handle[2];     // last acquired 2-cell (16-byte) script handle
+  uint64_t god_resolved_ptr;  // resolver(handle) result
+  int32_t god_handle_ok;      // resolver(handle) == god_ped_ptr (identity round-trip holds)
+  uint32_t god_handle_count;  // frames the round-trip ran
+
+  // Invincibility: set again every frame on the confirmed handle while God Mode is on, released
+  // once when it is turned off.
+  int32_t god_write_enabled;  // 1 => perform the invincibility write
+  int32_t god_applied;        // invincibility currently asserted by us
+  int32_t god_last_bool;      // last BOOL written (1 assert / 0 release)
+  uint32_t god_write_count;   // native invincibility calls issued
+  struct {
+    uint64_t cells_ptr;
+    uint64_t ret_ptr;
+    uint64_t argcount;
+    uint64_t reserved;
+    uint64_t args[3];  // [0..1] = handle, [2] = BOOL
+    uint64_t ret[2];
+  } god_inv_call;
+
+  // The game stores who asked for invincibility as (owner, tag) and takes the owner from the
+  // calling thread's CURRENT SCRIPT (0x00161a70: TLS fs:[0]-0x180 -> holder; holder[1] = the script
+  // thread; owner = thread+0x350 while its state byte +0x34c != 7).
+  //
+  // The worker runs inside whichever script called PLAYER_PED_ID first that frame. Without a fixed
+  // owner one release could not clear every set, and with no script in the holder these natives
+  // crash. So the worker keeps a HOME thread, the live script it ran inside at the first set, and
+  // makes every set and the release with holder[1] = home.
+  uint64_t script_tls_offset;         // 0x180 on 01.002.001 (loader sets; 0 => no pinning)
+  uint64_t script_holder_override;    // TEST ONLY: holder address to use instead of the TLS read
+  uint64_t god_owner_seen;            // telemetry: holder[1] found (and restored) on the last call
+  uint32_t god_owner_pins;            // telemetry: calls made with holder[1] = home
+  uint32_t god_home_release_pending;  // God Mode or No Ragdoll released before the last home user
+  uint64_t god_home_thread;           // pinned script thread (0 => none chosen)
+  uint32_t god_home_id;               // its script id (thread+0x350) when chosen
+  uint32_t god_rehomes;               // times a home was (re)chosen
+  int32_t god_release_rehomed;  // 1: release unresolved; GTAVI_GOD_REHOMED_LEFT: a former character
+
+  // Never Wanted and Infinite Ammo.
+  int32_t nw_requested;      // Never Wanted toggle
+  int32_t nw_applied;        // max wanted held at 0 by us (restore owed)
+  int32_t nw_saved_max;      // the game's max wanted level before we zeroed it
+  uint32_t nw_frames;        // frames serviced while on (CLEAR rate limit)
+  uint32_t nw_clear_count;   // CLEAR_PLAYER_WANTED_LEVEL calls (only when level > 0)
+  uint32_t nw_setmax_count;  // SET_MAX_WANTED_LEVEL calls
+
+  // Self actions (one-shot, on the local player's ped).
+  uint32_t self_request;  // GTAVI_SELF_REQ_* bits set by the menu actions
+  int32_t self_result;    // GTAVI_SELF_R_* of the last request
+  int32_t heal_last_max;  // GET_PED_MAX_HEALTH seen by the last heal
+  uint32_t heal_count;    // SET_ENTITY_HEALTH calls
+
+  // Armour refill is one-shot, stamina is set again while on, breath and ragdoll are held and set
+  // again at a low rate.
+  uint32_t armour_slots_set;  // slots refilled by the last request
+  uint32_t armour_count;      // set calls
+  int32_t stamina_requested;
+  uint32_t stamina_count;
+  int32_t breath_requested;
+  int32_t breath_applied;
+  uint32_t breath_count;
+  int32_t ragdoll_off_requested;  // "No Ragdoll" toggle
+  // Stay On Bike (GTAVI_BIKE_*): applied on the played character once it reads clearly, sent again
+  // when the player gets into a vehicle.
+  uint32_t bike_requested;
+  uint32_t bike_applied;
+  uint64_t bike_ped[2];  // the handle it was set under (the reset's only target)
+  uint64_t bike_cped;    // the CPed* it was set on
+  // Another handle seen naming bike_cped (gtavi_owned_note): the reset stays owed while it still
+  // does. Never written to.
+  uint64_t bike_seen[2];
+  uint64_t bike_veh[2];  // the vehicle it was last sent for (0 on foot)
+  int32_t bike_result;   // GTAVI_BIKE_R_*
+  uint32_t bike_result_frame;
+  uint32_t bike_sets;
+  uint32_t bike_clears;
+  int32_t bike_owed;  // the reset waits for bike_ped to name bike_cped again
+  // Health Regeneration (GTAVI_REGEN_*): never written in a story mission, which sets and resets
+  // its own; sent again after one ends.
+  int32_t regen_requested;    // gtavi_regen_rates index (0 = Normal)
+  int32_t regen_applied;      // the index we last wrote (0 = nothing owed)
+  uint32_t regen_in_mission;  // the player was in a mission inventory on the last tick
+  int32_t regen_result;       // GTAVI_REGEN_R_*
+  uint32_t regen_result_frame;
+  uint32_t regen_sets;      // SET_PLAYER_HEALTH_RECHARGE_MULTIPLIER calls with a rate
+  uint32_t regen_resets;    // the same with the stock 1.0
+  uint64_t regen_ped;       // the CPed* the applied rate was written to (0 = nothing owed)
+  uint32_t regen_aways;     // times the rate moved off a character that was left behind
+  int32_t ragdoll_applied;  // ragdoll disabled by us (restore owed)
+  uint32_t ragdoll_count;
+  uint32_t self_frames;     // frames the self toggles have been serviced
+  int32_t heal_last_state;  // heal-state value seen by the last heal
+
+  // The player's health, sampled every GTAVI_HEALTH_SAMPLE_PERIOD frames for the readouts.
+  int32_t health_now;
+  int32_t health_min;  // lowest sample since arming (0x7fffffff until sampled)
+  int32_t health_max_seen;
+  uint32_t health_samples;
+  uint32_t health_drops;  // samples lower than the previous one
+
+  // The player's model, read with the health sample.
+  uint64_t player_model;  // last sampled player model (0 = unknown)
+  uint32_t model_samples;
+
+  // Queued heal: the heal state reads 1 for about 15 s after damage and a heal then is refused, so
+  // the request waits for it to clear. Downed (5) and dead are refused: a heal never revives.
+  uint32_t heal_pending;        // 1 while a queued heal waits for heal state 0
+  uint32_t heal_wait_frames;    // frames the queued heal has waited
+  uint32_t heal_waited_frames;  // frames the last queued heal waited before applying
+
+  // A queued heal belongs to the CPed it was requested for and is cancelled when that ped is
+  // replaced or on release_all, so it never lands on another character.
+  uint64_t heal_ped;          // CPed* the queued heal was requested for (0 = none)
+  uint32_t self_result_tick;  // tick_count when self_result was last reported (0 = never)
+  uint32_t self_last_req;     // GTAVI_SELF_REQ_* bits of the last serviced request
+  // Never Wanted layer: _SET_DISABLE_PLAYER_WANTED_LEVEL(ped, 1) while on, (ped, 0) once after.
+  int32_t nw_disable_applied;
+  uint32_t nw_disable_count;
+
+  // Set Wanted Level (one request, then a readback) and Lock Wanted Level (the maximum held at the
+  // level it had). Neither runs with Never Wanted or with the other.
+  int32_t wanted_set_request;  // 0 = none, else level + 1
+  int32_t wanted_set_target;   // the level being verified
+  uint32_t wanted_set_wait;    // frames left for the readback to match
+  int32_t wanted_set_result;   // GTAVI_WANTED_R_*
+  uint32_t wanted_set_tick;
+  uint32_t wanted_set_calls;  // setter / clear calls
+  int32_t wlock_requested;
+  int32_t wlock_applied;  // max held at wlock_level by us (restore owed)
+  int32_t wlock_level;
+  int32_t wlock_saved_max;
+  uint32_t wlock_frames;
+  uint32_t wlock_setmax_count;
+  uint32_t wlock_overridden;   // times something else changed the max while locked
+  uint32_t wlock_restore_bad;  // restores whose readback differed from the saved max
+  // The lock's escape hold: the escape countdown of the played character's incident is set to never
+  // run out (reset owed). A new incident starts at the default, so it is set again per id.
+  int32_t wlock_escape_held;       // wlock_incident names an incident we set
+  int32_t wlock_incident;          // its id (0 is a real id: read wlock_escape_held first)
+  uint64_t wlock_ped;              // the CPed* whose incident it is
+  int32_t wlock_escape_now;        // last readback of the running duration (-1 once evasion starts)
+  int32_t wlock_escape_reset_ret;  // last reset's return (-2 = nothing was reset)
+  uint32_t wlock_escape_sets;
+  uint32_t wlock_escape_resets;
+  uint32_t wlock_incident_ends;  // held incidents that ended on their own (no reset sent)
+  // What the stars did while locked.
+  int32_t wlock_level_now;      // last reading of the player's wanted level
+  uint32_t wlock_drops;         // falls of the reading below wlock_level (one per fall)
+  int32_t wlock_drop_incident;  // the incident held at the last fall, -1 = none
+  int32_t wlock_drop_escape;    // its duration read at that fall (-2 = already gone), 0 = none
+  // A reading below wlock_level is raised back, at most every other check, so a script that clears
+  // the level on purpose is not fought each time.
+  uint32_t wlock_reasserts;
+  uint32_t wlock_reassert_tick;  // tick_count of the last one
+  int32_t wlock_reassert_rest;   // the last check re-asserted: this one does not
+
+  // Invisible: the player ped hidden while on. On release it is shown again only if it was visible
+  // before (a ped a script had hidden stays hidden).
+  int32_t invis_requested;
+  int32_t invis_applied;
+  int32_t invis_restore;     // 1 = the menu hid the ped: show it again on release
+  int32_t invis_owed;        // the show waits for invis_handle to name invis_ped again
+  uint64_t invis_seen[2];    // another handle seen naming invis_ped while the show was owed
+  uint64_t invis_ped;        // CPed* identity at apply
+  uint64_t invis_handle[2];  // its handle (release target)
+  uint32_t invis_frames;
+  uint32_t invis_calls;
+  // Player > Clean and Clear Wanted Level (self requests).
+  uint32_t clean_count;
+  uint32_t clear_wanted_count;
+  // Clear Wanted Level's readback; heat bits are 1 = kind 0, 2 = kind 4 known.
+  int32_t fc_incident;      // incident id read before the clear (-1 = none)
+  uint32_t fc_heat_before;  // law knowledge before
+  uint32_t fc_heat_after;   // law knowledge at the readback
+  int32_t fc_level_after;   // GET_PLAYER_WANTED_LEVEL at the readback
+  int32_t fc_active_after;  // IS_LAW_INCIDENT_ACTIVE at the readback
+  uint32_t fc_wait;         // frames until the readback
+  uint32_t fc_count;
+  int32_t fc_result;  // GTAVI_FC_R_* of the last readback (row outcome)
+  uint32_t fc_result_tick;
+  // Wanted State readout: the last sample of the law queries.
+  int32_t ws_level;       // GET_PLAYER_WANTED_LEVEL
+  int32_t ws_incident;    // IS_LAW_INCIDENT_ACTIVE(ped, 0, 1)
+  uint32_t ws_heat;       // law knowledge bits (1 = kind 0, 2 = kind 4)
+  int32_t ws_phase;       // LAW_INCIDENT_PHASE (0 = no incident; values not yet attributed)
+  uint32_t ws_seen_bits;  // LAW_TIME_SINCE_SEEN as f32 bits (units not established)
+  uint32_t ws_samples;
+  // Never Wanted heat pass, every GTAVI_NW_HEAT_PERIOD frames while on.
+  uint32_t nw_heat_checks;  // heat passes run (a player handle was available)
+  uint32_t nw_heat_seen;    // passes that found law knowledge (heat bits != 0)
+  uint32_t nw_heat_clears;  // passes that ran the removal (heat, an incident or a level > 0)
+  uint32_t nw_heat_bits;    // heat bits at the last pass
+
+  // Money readout (Player > Money): sampled when the page opens and every GTAVI_READINGS_PERIOD
+  // frames while it is on top. Nothing is written to the game.
+  int32_t money_open_prev;     // the Money page was on top last tick
+  uint32_t money_frames;       // frames since the last sample
+  uint32_t money_samples;      // samples taken
+  uint32_t money_player_inv;   // _INVENTORY_GET_INVENTORY_ID_FROM_PED at the last sample
+  uint32_t money_acct_inv;     // inventory the accounts were read from (0 = none found)
+  uint32_t money_scan_mask;    // last scan: bit (id - GTAVI_MONEY_INV_FIRST) = bank_checking found
+  uint32_t money_scans;        // candidate scans run (the player's and the last id both missed)
+  uint32_t money_box_guid[4];  // the box being summed (out of ITEM_IN_SLOT's info)
+  int64_t money_count_own;     // ITEM_COUNT(player inv, currency_cash, 1): cross-check only
+  int64_t money_count_acct;    // ITEM_COUNT(account inv, currency_cash, 1): cross-check only
+  gtavi_money_balance money[GTAVI_MONEY_BALANCES];  // GTAVI_MONEY_POCKET .. GTAVI_MONEY_FROZEN
+
+  // --- Movement and screen effects. The menu callbacks write *_requested and fx_request, the
+  // worker's movement section the rest.
+  // Super Jump: a velocity push when IS_PED_JUMPING rises, plus the fall layer (ped config flag
+  // 1049 set while on, its earlier value restored on release).
+  int32_t sj_requested;
+  int32_t sj_applied;      // the fall layer is ours (restore owed)
+  int32_t sj_flag_before;  // GET_PED_CONFIG_FLAG(ped, 1049) at apply
+  uint64_t sj_ped;         // CPed* at apply
+  uint64_t sj_handle[2];   // its handle (release target)
+  int32_t
+      sj_was_jumping;  // previous jump signal or GTAVI_SJ_AWAIT_REST after velocity/interruption
+  int32_t sj_boost;    // push frames left in the current jump
+  float sj_vx;         // horizontal velocity of the push, captured at the jump's start
+  float sj_vy;
+  uint32_t sj_frames;
+  uint32_t sj_jumps;      // pushes started
+  uint32_t sj_jumps_vel;  // ... of them started by the upward-velocity trigger (standing jumps)
+  float sj_vz_prev;   // vertical velocity on the previous frame (on foot), m/s as the game reports
+  uint32_t sj_calls;  // flag writes and velocity writes
+  uint32_t sj_rest_age;   // frames since the last on-foot reading at rest (capped)
+  uint32_t sj_wait;       // push frames of the current jump held back while the push had not taken
+  uint32_t sj_pushed;     // current push: 0 not started, 1 written, 2 read taking
+  uint32_t sj_took;       // jumps whose push was read taking (upward speed of at least VZ_TAKE)
+  uint32_t sj_last_wait;  // sj_wait of the last jump that ended
+  float sj_vz_max;        // highest upward speed read on foot outside a push since apply
+  // Dive gauge: the last raw pair read for Player > Status > Breath (units not established).
+  float br_remaining;
+  float br_used;
+  uint32_t br_samples;
+  uint32_t br_under;
+  // Player > Focus: the special ability in slot 0, its charge and active bit.
+  //
+  // The charge is a float but not a fraction: Focus upgrades raise the full value above 1. So the
+  // meter divides by the fullest reading since a character change or death. Refill sends the game's
+  // own fill of 1.0 once, and is DONE only when a later reading on the same ped rose. Infinite
+  // Focus refills whenever a reading is below GTAVI_FOCUS_TOPUP_BELOW of full. Both are refused
+  // while dead. Slot 1 is only shown: a mission can put the ability there.
+  uint32_t foc_frames;        // section frame counter (sampling period)
+  uint64_t foc_ped;           // CPed* of the last sample (a change drops the reading)
+  float foc_val[2];           // last charge per slot (valid only with foc_valid)
+  int32_t foc_active[2];      // last active bit per slot (-1 = unread)
+  int32_t foc_valid;          // 1 = foc_val[0] was read on foc_ped as a plausible charge
+  float foc_cap;              // fullest slot-0 reading on foc_ped since a change or death
+  int32_t foc_cap_known;      // 1 once a fill of ours added nothing after one had risen (saturated)
+  int32_t foc_fill_rose;      // 1 once a fill of ours rose on foc_ped (the fill takes on this ped)
+  uint32_t foc_out_of_range;  // samples whose slot-0 charge was not a plausible number
+  // Slot-0 readings that were no plausible charge: the last one's bits, the largest finite one,
+  // counts by kind, and how many came after a fill of ours.
+  uint32_t foc_bad_bits;
+  float foc_bad_max;
+  uint32_t foc_bad_nan;
+  uint32_t foc_bad_neg;
+  uint32_t foc_bad_big;
+  uint32_t foc_bad_after_fill;
+  uint32_t foc_filled;    // a fill was sent on this character (cleared by a character change)
+  uint32_t foc_inf_stop;  // Infinite Focus stopped by an odd reading: only switching it off clears
+  uint32_t foc_samples;
+  uint32_t foc_rf_req;   // Refill pressed, waiting for the worker
+  uint32_t foc_rf_wait;  // verification ticks left (0 = none running)
+  uint64_t foc_rf_ped;   // the ped the fill was sent to
+  uint64_t foc_rf_h[2];
+  float foc_rf_before;    // its charge just before the fill
+  int32_t foc_rf_result;  // GTAVI_FOCUS_R_*
+  uint32_t foc_rf_tick;
+  int32_t foc_inf_requested;   // Infinite Focus (the toggle)
+  int32_t foc_inf_state;       // GTAVI_FOCUS_INF_* (the row's observed state)
+  uint32_t foc_inf_last_fill;  // tick of the last top-up (rate limit)
+  float foc_inf_before;        // charge before the last top-up
+  uint32_t foc_inf_misses;     // consecutive top-ups no later reading showed
+  float foc_inf_hold;          // observed charge at a missed top-up
+  uint32_t foc_inf_held;       // waiting for movement or a bounded retry
+  uint32_t foc_fills;          // fill requests sent (Refill and Infinite Focus)
+  // No-Clip (on foot): position frozen and collision off while on, undone (collision first) on off,
+  // a ped change, a vehicle or release_all. While a script of the game holds the freeze the menu
+  // sets neither. With the menu closed, D-pad Up/Down move along the camera's look direction.
+  int32_t nc_requested;
+  int32_t nc_applied;   // active on the played character; the pad hook's capture flag follows it
+  int32_t nc_held;      // it is on nc_ped (the held bit): from apply until undone, or gone
+  uint64_t nc_seen[2];  // another handle seen naming nc_ped while the restore was owed
+  int32_t nc_frozen_before;         // frozen without the menu: neither is the menu's to set or undo
+  int32_t nc_coll_disabled_before;  // collision off without the menu: only the freeze is the menu's
+  uint64_t nc_ped;                  // CPed* at apply
+  uint64_t nc_handle[2];            // its handle (release target)
+  uint32_t nc_frames;
+  uint32_t nc_hold;      // consecutive frames a move button was held (speed ramp)
+  int32_t nc_speed;      // speed step (GTAVI_NC_SPEEDS), cycled with L3
+  float nc_heading;      // the heading last sent to face the camera (radians)
+  uint32_t nc_turns;     // SET_ENTITY_HEADING sends that face the camera
+  uint32_t nc_prev_btn;  // buttons on the previous frame (L3 and Circle edges)
+  uint32_t nc_exits;     // Circle exits
+  uint32_t nc_moves;     // position writes
+  uint32_t nc_calls;     // freeze / collision writes
+  uint32_t nc_releases;
+  float nc_z_bias;         // the height the position setter adds to a ped, as last measured
+  uint32_t nc_bias_reads;  // measurements taken
+  int32_t nc_phase;        // GTAVI_NC_P_*
+  float nc_from[3];        // where the measuring write started
+  float nc_want[3];        // where the flight has got to
+  float nc_sent[3][3];     // the last positions written, newest first
+  uint32_t nc_sent_tick;
+  float nc_seen_at[3];    // the last position read in flight
+  int32_t nc_stuck;       // reads in a row that showed it
+  int32_t nc_open;        // the last write has not been seen to land
+  int32_t nc_tries;       // writes repeated at rest
+  uint32_t nc_trip_tick;  // the update another action last teleported the character
+  int32_t nc_result;      // GTAVI_NC_R_* of the last apply attempt
+  uint32_t nc_result_tick;
+  gtavi_tk_ctl tk;      // Telekinesis (player_telekinesis.c)
+  uint32_t tk_enabled;  // set by GTAVI_ARM_DIAG_TK
+  // --- Player > Money > Add / Set Pocket Cash (gtavi_cash_request). One request slot. The balances
+  // are dollars, -1 = unknown. The forged op must live in worker memory, outside the VM heap
+  // window.
+  int32_t money_edit_enabled;  // loader: 0 = the menu leaves the rows out
+  int32_t cash_req_kind;       // the menu's request: GTAVI_CASH_ADD / _SET (0 = none)
+  int32_t cash_req_value;      // its amount (Add) or target (Set), as chosen
+  gtavi_asked cash_asked;      // the character its question was asked for
+  int32_t cash_state;          // GTAVI_CASH_IDLE / _VERIFY
+  int32_t cash_kind;           // kind of the running / last request
+  int32_t cash_result;         // GTAVI_CASH_R_* of the last request
+  uint32_t cash_result_tick;   // tick_count when cash_result was reported
+  int64_t cash_requested;      // the number asked for: the amount (Add) or the target (Set)
+  int64_t cash_amount;         // the credit submitted: the amount, or target - before (0 = none)
+  int64_t cash_before[3];      // GTAVI_CASH_*_K balances in the request frame
+  int64_t cash_after[3];       // the same at the last readback
+  int64_t cash_verified;       // the Pocket Cash the readback verified (-1 = not verified)
+  int64_t cash_frozen_before;  // Bank Frozen at the request (-1 = unknown) ...
+  int64_t cash_frozen_after;   // ... and at the last good readback
+  uint32_t cash_settle;        // consecutive readbacks with the exact credit and accounts unchanged
+  uint32_t cash_reads;       // readbacks that read all balances (0 = no evidence after the submit)
+  uint32_t cash_last_ok;     // 1 when the latest readback read all balances (the terminal sample)
+  int64_t cash_cap;          // Pocket Cash capacity at the request (> 0, -1 unlimited, 0 unknown)
+  uint64_t cash_ped;         // CPed* the request is bound to
+  uint64_t cash_handle[2];   // its handle words (GET_PLAYER_PED)
+  uint64_t cash_model;       // its model (GET_ENTITY_MODEL)
+  uint32_t cash_inv;         // the character inventory submitted to
+  uint32_t cash_pathset;     // _ITEMDATABASE_GET_ITEM_PATHSET(currency_cash, "default", 0)
+  uint64_t cash_op_addr;     // address of the forged op passed in cell 1 (0 = never called)
+  uint64_t cash_ret;         // the submit's return cell (a transaction id, or the failure value)
+  uint32_t cash_fail_value;  // u32 [inv_fail_value_addr] read just before the call
+  uint32_t cash_wait;        // readback frames left
+  uint32_t cash_frames;      // readback frames used by the running / last request
+  uint32_t cash_calls;       // submit calls issued (lifetime; at most one per request)
+  uint64_t cash_desc[3];     // forged VM type descriptor: [2] = GTAVI_VMTYPE_INV_ADD_ITEM_OP
+  uint64_t cash_op[GTAVI_WGIVE_OP_SIZE / 8];  // forged add-item op (layout: GTAVI_WGIVE_OP_*)
+  // --- Player > Stats (gtavi_stats_request), read while the Stats page is on top. Levels are the
+  // character context's signed words and mean something only with status OK (unknown is never 0).
+  int32_t stats_open_prev;     // the Stats page was on top last tick
+  uint32_t stats_frames;       // frames since the last sample
+  uint32_t stats_samples;      // samples taken (telemetry)
+  int32_t stats_status;        // GTAVI_STATS_S_* of the last sample
+  uint32_t stats_key;          // the character key the last sample read with (0 = none)
+  int32_t stats_level[3];      // GTAVI_STATS_HEALTH.. capacity levels (attributes 30 / 31 / 33)
+  int32_t stats_paired[3];     // ...and their paired values (0 / 1 / 3)
+  int32_t stats_edit_enabled;  // loader: 0 = no Raise rows
+  int32_t stats_req_kind;      // the menu's request: GTAVI_STATS_RAISE_* (0 = none)
+  gtavi_asked stats_asked;     // the character its question was asked for
+  int32_t stats_state;         // GTAVI_STATS_IDLE / _VERIFY
+  int32_t stats_kind;          // kind of the running / last request
+  int32_t stats_result;        // GTAVI_STATS_R_* of the last request
+  uint32_t stats_result_tick;  // tick_count when stats_result was reported
+  uint32_t stats_key_used;     // the character key the request read and wrote with
+  int32_t stats_cap_before;    // capacity C at the start
+  int32_t stats_pair_before;   // paired value V at the start
+  int32_t stats_diff;          // d = C - V, preserved like stock
+  int32_t stats_cap_target;    // C + 1
+  int32_t stats_cap_reread;    // C reread right after the capacity write
+  int32_t stats_pair_target;   // (C + 1) - d
+  int32_t stats_pair_reread;   // V reread right after the paired write
+  int32_t stats_pair_written;  // 1 when the paired write was made (only after a matching reread)
+  int32_t stats_cap_after;     // C at the last readback
+  int32_t stats_pair_after;    // V at the last readback
+  // --- Nearest-ped search probe (GTAVI_ARM_DIAG_SEARCH): every GTAVI_SP_PERIOD ticks one
+  // GET_CLOSEST_PED per flag combination (GTAVI_SP_COMBOS, cells 3/4/6/7/8/9), to see which flags
+  // admit ordinary people.
+  int32_t sp_enabled;
+  uint32_t sp_passes;                    // probe passes run
+  uint32_t sp_last_tick;                 // tick_count of the last pass
+  uint32_t sp_found[GTAVI_SP_COMBOS];    // passes where combo i returned a handle
+  uint32_t sp_player[GTAVI_SP_COMBOS];   // ...that handle was the player
+  uint32_t sp_other[GTAVI_SP_COMBOS];    // ...that handle was someone else
+  uint32_t sp_human[GTAVI_SP_COMBOS];    // ...someone else, human
+  uint32_t sp_mission[GTAVI_SP_COMBOS];  // ...someone else, already a mission entity
+  int32_t sp_last[GTAVI_SP_COMBOS];      // last pass: 0 none, 1 player, 2 someone else
+  uint64_t sp_h[GTAVI_SP_COMBOS * 2];    // last handle returned by combo i (2 words)
+  uint64_t sp_model[GTAVI_SP_COMBOS];    // last someone-else model
+  float sp_dist2[GTAVI_SP_COMBOS];       // last someone-else squared distance (m^2)
+  uint64_t stats_ped;                    // CPed* the request is bound to
+  uint64_t stats_handle[2];              // its handle words
+  uint64_t stats_model;                  // its model
+  uint32_t stats_reads;        // readbacks with a valid reading (0 = no evidence after the write)
+  uint32_t stats_last_ok;      // 1 when the latest readback read cleanly (the terminal sample)
+  uint32_t stats_wait;         // readback frames left
+  uint32_t stats_frames_used;  // readback frames used by the running / last request
+  uint32_t stats_writes;       // setter calls (lifetime; at most two per request)
+  // Per-character setters: the character each was last sent to. When another one is played, the
+  // feature's release goes to that handle once, if it still exists, before the new character is
+  // written.
+  gtavi_applied_ped ammo_on;     // Infinite Ammo
+  gtavi_applied_ped breath_on;   // Infinite Breath
+  gtavi_applied_ped ragdoll_on;  // No Ragdoll
+  gtavi_applied_ped nw_on;       // Never Wanted's disable flag
+  uint32_t left_releases;        // releases sent to a character left behind
+  uint32_t left_misses;          // releases skipped: that character no longer existed
+  uint32_t left_miss_row;        // the row id of the last skip
+  gtavi_applied_ped god_on;      // God Mode's reasons (same rule as ammo_on)
+  gtavi_applied_ped regen_on;    // Health Regeneration's rate
+  // A heal in a transient state is applied at once and checked after GTAVI_HEAL_CHECK_FRAMES:
+  // health still at the maximum it set held; lower falls back to the wait.
+  uint32_t heal_check;           // 1 while the immediate heal is being checked
+  uint32_t heal_transient_held;  // immediate heals in a transient state that held (diagnostic)
+  uint32_t heal_transient_lost;  // ... that read lower at the check and went on to wait
+  // SET_ENTITY_HEALTH may clamp to a tier range: the health just before the last heal's write, just
+  // after it and at its check.
+  int32_t heal_hp_before;
+  int32_t heal_hp_after;
+  int32_t heal_hp_checked;
+  uint32_t heal_wrote;  // 1 once the running heal's write landed (said so when it ends otherwise)
+  struct {
+    int32_t result;
+    uint32_t tick;
+  } self_outcomes[GTAVI_SELF_RESULT_SLOTS];
+  uint64_t god_on_owner;
+  uint32_t god_on_owner_id;
+  uint32_t god_release_overflow;  // an untracked release can only be cleared by a new worker
+  gtavi_god_release god_release[GTAVI_GOD_RELEASE_SLOTS];
+  uint64_t heal_handle[2];  // the pending heal's owner, including reuse of the same ped address
+  uint32_t foc_inf_miss_tick;
+  uint8_t foc_inf_unready;
+  uint8_t foc_inf_resume;
+  uint8_t foc_inf_warned;
+  uint8_t foc_inf_confirmed;
+  uint8_t foc_rf_req_wheel;
+  uint8_t foc_rf_wheel;
+  uint32_t bike_rehandled;  // this application saw its CPed* under a different handle

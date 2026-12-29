@@ -1,0 +1,57 @@
+GTA VI PS5 menu third-party notices
+=============================
+
+This project is licensed under the GNU General Public License, version 3 or (at your
+option) any later version (GPL-3.0-or-later); see LICENSE. The components below keep
+their own notices and licenses. Each entry says what comes from it and where it is used.
+
+Grand Theft Auto and PlayStation are marks of their respective owners.
+
+Linked into the built menu
+--------------------------
+
+PS5 payload SDK, commit dfcd88c, six commits after v0.50 (GPL-3.0-or-later; its include/freebsd
+headers under BSD licenses)
+  https://github.com/ps5-payload-dev/sdk, Copyright (C) John Törnblom. The menu
+  is compiled with the SDK's toolchain and links its startup code and C library. The
+  Containerfile pins the SDK commit and checksums and builds it from source.
+
+Facts and methods used by the built menu
+----------------------------------------
+
+nexHEN (GPL-3.0-or-later, Copyright (C) 2026 ItsJokerZz)
+  https://github.com/ItsJokerZz/nexHEN. The way the menu finds the running game follows nexHEN's:
+  two system functions name the running game, and its process is looked for in the system's own
+  list of processes (src/platform/ps5/proc_backend_sdk.c). The code is this project's own.
+
+Code adapted in the built menu
+------------------------------
+
+elfldr, the PS5 payload ELF loader (GPL-3.0-or-later)
+  https://github.com/ps5-payload-dev/elfldr, Copyright (C) 2024 John Törnblom. The function that
+  finds the address of the system library's syscall instruction, in
+  src/platform/ps5/proc_backend_sdk.c, is adapted from pt_resolve and pt_syscall in its pt.c. The
+  file names the source and its license there.
+
+PS5 payload SDK (GPL-3.0-or-later)
+  https://github.com/ps5-payload-dev/sdk, Copyright (C) 2023, 2024 John Törnblom. Besides being
+  linked (see above), it is the source of two adapted pieces, and each file says so: the walk
+  through a process's address map in src/platform/ps5/map_entry.c, from kernel_get_vmem_entry in
+  its crt/kernel.c, and the notification request in src/platform/ps5/notify.c, from its
+  hello_world sample.
+
+Names taken as facts
+--------------------
+
+Some names in this source were first found in the lists below. The menu contains none of their
+files.
+
+gta-vi-data-dumps (no license file)
+  https://github.com/DurtyFree/gta-vi-data-dumps. The name of one ped configuration flag, in a
+  comment of the target's gameplay-params header.
+
+gta6-hash-database (MIT, Copyright (c) 2026 NotHGM)
+  https://github.com/NotHGM/gta6-hash-database. A list of names and their hashes that helped to find
+  the identifiers of some vehicle part categories, in comments of
+  src/menu/features/mod_shop/mod_shop_parts_list.c. Each was then checked against the game's own
+  records.

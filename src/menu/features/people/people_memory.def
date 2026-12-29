@@ -1,0 +1,673 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) RaringM
+// The part of gtavi_worker_mem (menu/core/worker_core.h) that features/people works with. Included inside the structure.
+
+  // Animation registry: a snapshot of the game's ClipStore, and names and clips read from one
+  // dictionary the worker holds at a time. The arrays are blob statics.
+  uint64_t ar_store_addr;      // loader: the ClipStore object (0 = not in this build)
+  uint32_t ar_state;           // GTAVI_AR_*
+  uint32_t ar_gen;             // bumps when a snapshot completes (listing indexes belong to it)
+  uint32_t ar_fail;            // GTAVI_AR_F_* of the last failed snapshot
+  uint32_t ar_slots;           // slots the scan covers (header slot count, at most the capacity)
+  uint32_t ar_next;            // next slot to scan
+  uint32_t ar_registered;      // occupied slots seen
+  uint32_t ar_resident;        // occupied slots with a dictionary in memory
+  uint32_t ar_listed;          // resident dictionaries kept (<= GTAVI_AR_MAX)
+  uint32_t ar_dropped;         // resident dictionaries past GTAVI_AR_MAX (counted, never silent)
+  uint32_t ar_hdr_registered;  // the registrar's own count (+0x98)
+  uint32_t ar_scan_ticks;
+  uint32_t ar_reads_max;  // most guarded reads in one scan tick
+  uint32_t ar_deferred;   // scan ticks skipped while another thread held the native mutex
+  int32_t ar_job;         // listing index of the dictionary held for a read
+  uint32_t ar_job_kind;   // GTAVI_AR_JOB_* (0 = nothing held)
+  uint32_t ar_job_wait;
+  uint32_t ar_job_hash;
+  uint32_t ar_job_gen;
+  int32_t ar_queue[8];  // listing indexes waiting for a name
+  uint32_t ar_queue_n;
+  int32_t ar_open;          // listing index whose clips are listed
+  uint32_t ar_open_gen;     // its generation (0 = nothing open)
+  int32_t ar_clip_n;        // clips listed (-1 = not read yet)
+  uint32_t ar_clip_total;   // clips the dictionary holds
+  uint32_t ar_named;        // names read and verified
+  uint32_t ar_refused;      // dictionaries refused (hash mismatch, bad pointer, alias)
+  uint32_t ar_timeouts;     // holds that did not load in time
+  uint32_t ar_ref_ptr;      // refusals: the entry's dictionary pointer or record unreadable
+  uint32_t ar_ref_hash;     // ... the record's hash (+0x68) differs from the pool entry's
+  uint32_t ar_ref_name;     // ... the name's joaat differs (or the name is unreadable)
+  uint32_t ar_ref_last[3];  // the last refusal: entry hash, record hash, name joaat
+  uint32_t ar_reg_loop;     // the registry clip playing loops until stopped
+  uint32_t ar_snapshot_on;  // loader: the in-memory snapshot is offered (its tables are
+                            // diagnostic-sized)
+  uint32_t ar_focus_hash;   // the catalog dictionary opened by hash (gtavi_anim_dict_open)
+  uint32_t ar_focus_state;  // GTAVI_AR_FOCUS_*
+  uint32_t ar_focus_fail;   // GTAVI_AR_FOCUS_F_*
+  uint32_t ar_focus_wait;
+  uint32_t ar_focus_slot;      // its registrar slot
+  uint32_t ar_focus_listed;    // clips listed (<= GTAVI_AR_CLIPS)
+  uint32_t ar_focus_total;     // clips it holds
+  uint32_t ar_clips_dict;      // the dictionary whose clips the clip tables hold (0 = none)
+  uint32_t ar_focus_unknown;   // opens refused: definitely not in the registrar (F_ABSENT)
+  uint32_t ar_focus_timeouts;  // opens that never loaded
+  uint32_t ar_focus_refusals;  // opens whose record did not verify
+  // Actor Sandbox (people.h): GTAVI_ACTORS_MAX slots, one request at a time.
+#define GTAVI_ACTORS_MAX 4u
+#define GTAVI_ASKED_NO 1u
+#define GTAVI_ASKED_YES 2u
+  struct {
+    uint64_t h[2];  // the ped's handle (0,0 = free)
+    uint64_t ptr;   // its resolved entity (identity check)
+    uint64_t model;
+    uint64_t group[2];    // the player's group it was asked to join
+    uint64_t lead_h[2];   // the player they joined (recruit, spawn or Follow): automatic upkeep
+    uint64_t lead_ptr;    // serves that handle on this ped only (0 = not proved then, or ended)
+    uint32_t id;          // session serial
+    uint32_t state;       // GTAVI_ACTOR_*
+    uint32_t since_tick;  // tick_count of the last state change
+    uint32_t recruited_tick;
+    float distance;
+    uint32_t spawned;       // created by the menu (dismiss deletes it) rather than recruited
+    uint64_t owner;         // spawned: the home thread it was registered with
+    uint32_t protected_on;  // our invincibility is applied (released before any release / delete)
+    uint32_t bodyguard;     // the stock ally-fighter set is applied (restored on release)
+    uint32_t armed;         // we gave a loadout (stripped to the default on release)
+    uint32_t bg_group;      // relationship group before Bodyguard (restored)
+    int32_t bg_accuracy, bg_movement, bg_range;  // readable settings before Bodyguard (restored)
+    uint32_t owner_id;
+    uint32_t boarding;   // Get In sent; the seat's occupant is read until it shows them
+    int32_t board_seat;  // the numbered seat chosen (0 = first passenger)
+    uint64_t board_veh[2];
+    uint32_t board_tick;
+    uint32_t going;  // Go There's walk is on (the hold's stand-still waits); any order clears it
+    uint32_t
+        strolling;     // Stroll's wander is on (the hold's stand-still waits); any order clears it
+    uint32_t leaving;  // Let Me Drive: frames left to read seat -1 of leave_veh not theirs
+    uint64_t leave_veh[2];
+    uint32_t stroll_wait;  // frames left to read task 252 active after the send (0 = seen or none)
+    // Not used any more.
+    uint32_t gait_style, gait_key, gait_before;
+    // A nonzero selection with no confirmed key can still be ours or the preceding selection.
+    uint16_t fight_style, fight_previous;
+    uint32_t fight_key;
+    // Drunk: the GTAVI_DRUNK_* stage we set and read back (0 = none of ours).
+    uint32_t drunk_stage;
+    // Ride in Front: front_on = 1 verified, 2 awaiting readback; front_before = the decoded field
+    // ((int8)byte >> 3) read before our set (-1 = the negative lane or no component yet).
+    uint32_t front_on;
+    int32_t front_before;
+    // Take the Wheel / Chauffeur: held out of the group at the wheel of board_veh (a group member
+    // leaves the driver's seat while the player is outside). The hold's stand-still waits; Hold,
+    // Follow, Get In, Bring, release or losing the seat ends it.
+    uint32_t at_wheel;
+    // Give Pistol: ticks left to see the loadout on this actor (0 = not waiting). The give is
+    // queued: a read in the same tick never sees it.
+    uint32_t arm_wait;
+    uint32_t arm_spec;
+    uint32_t rejoins;  // automatic rejoins tried since this actor last strayed (bounded)
+    uint32_t rejoin_tick;
+    uint32_t far;  // strayed beyond GTAVI_ACTOR_JOIN_RANGE_M at the last check (no auto rejoin)
+    uint32_t keepup_tick;  // Keep Up: the tick of the last bring (0 = never)
+    // At the wheel: wheel_set = KEEP_TASK and event blocking are ours to undo; wheel_idle = the
+    // temp-action wait was sent since the seat; wheel_reseats counts re-seats.
+    uint32_t wheel_set;
+    uint32_t wheel_idle;
+    uint32_t wheel_reseats;
+    uint32_t animal;  // GET_IS_ANIMAL read 1 when the slot was filled (Sic 'Em: the charge task)
+    // Follower reliability, off unless its diagnostic switch is set.
+    uint8_t p_follow_active;  // TASK_FOLLOW_TO_OFFSET_OF_ENTITY (task 68) sent
+    uint8_t p_follow_pace;    // 0 none, 1 walk, 2 jog, 3 run
+    uint8_t p_comp_held;      // PCF 222 / 121 / 98 applied
+    uint8_t p_pcf222_before;
+    uint8_t p_pcf121_before;
+    uint8_t p_pcf98_before;
+    uint8_t p_flee_held;  // raw-captured flee/keep/block subset applied (bits in p_flee_mask)
+    uint8_t p_flee_mask;  // bit 0: flee2, bit 1: keep, bit 2: block
+    uint8_t p_flee2_before;
+    uint8_t p_keep_before;
+    uint8_t p_block_before;
+    uint8_t p_bg_orig_saved;  // original flee/keep/block bits captured before Bodyguard overwrote
+    uint8_t p_ally_held;      // PCF 96/77 + REL_PLAYER_ALLY + default hash
+    uint8_t p_pcf96_before;
+    uint8_t p_pcf77_before;
+    uint8_t p_stopped;          // retained spawned actor stopped by Turn Off All (not user Hold)
+    uint8_t p_join_added;       // follow-strand mask acquired by an in-flight manual Follow join
+    uint8_t asked;              // gtavi_may_send's answer in this update: GTAVI_ASKED_*, 0 none
+    uint8_t p_claim_wait;       // armed recruit waiting for confirmed mission claim before join
+    uint8_t p_rel_defer;        // release owed, sent again: bit 0 on, bit 1 wander
+    uint8_t p_rel_why;          // GTAVI_DEPART_WHY_* for a deferred release
+    uint32_t p_follow_tick;     // last follow task send or stop tick
+    float p_follow_last_dist;   // distance at the last follow check
+    uint32_t p_rel_before;      // GET_PED_RELATIONSHIP_GROUP_HASH before ally
+    uint32_t p_rel_def_before;  // GET_PED_RELATIONSHIP_GROUP_DEFAULT_HASH before ally
+    uint8_t wheel_uncertain;    // no further seat orders; entry or wait may still be active
+    uint8_t claim_lost;   // an observed loss invalidates pending work even if the claim returns
+    uint8_t claim_ended;  // a new movement order cannot renew the original release authority
+    uint8_t lookup_gap;   // liveness found the actor but could not resolve it this tick
+    uint8_t passive;  // Stop retains group membership but disables automatic rejoins until Follow
+    uint8_t leader_replaced;  // keep the Follow reason with this person until a new binding
+  } actors[GTAVI_ACTORS_MAX];
+  uint32_t ac_next_id;  // the next serial (starts at 1)
+  // --- The state of the people with you. A release or stop of one of them happens whole or not at
+  // all (gtavi_guard_open): refused, everything between the two marks goes back to what it was,
+  // with the person's own slot. What such an operation writes belongs in here, and nothing else
+  // does.
+  uint32_t guarded_begin;
+  // Player > Performances: one stock clip on the player.
+  int32_t anim_state;         // GTAVI_ANIM_*
+  int32_t anim_entry;         // gtavi_anim_entries index of the request / clip
+  int32_t anim_stop_request;  // Stop, Turn Off All, a lost subject: stop and remove
+  uint64_t anim_ped[2];       // the actor captured at request time
+  uint32_t anim_wait;         // on an actor, the admission clock survives Stop
+  int32_t anim_result;        // GTAVI_ANIM_R_* of the last request
+  uint32_t anim_result_tick;
+  int32_t anim_dict_held;      // a dictionary request we still own (released by REMOVE, pinned)
+  uint32_t anim_plays;         // clips started
+  uint32_t anim_seen_playing;  // the playing readback was true at least once for this clip
+  uint32_t anim_dict;          // the dictionary / clip actually played (the character's variant)
+  uint32_t anim_clip;
+  uint32_t anim_target;  // 0 = the player, else the Actor Sandbox id it plays on
+  // Scenarios.
+  int32_t sc_state;  // GTAVI_SC_*
+  uint32_t sc_target;
+  uint32_t sc_hash;
+  uint64_t sc_ped[2];
+  uint32_t sc_wait;
+  int32_t sc_stop_request;
+  int32_t sc_result;
+  uint32_t sc_result_tick;
+  uint32_t sc_starts;
+  uint32_t sc_seen_using;  // a stop during entry still has to watch for a late start
+  int32_t ac_req;          // GTAVI_ACTOR_REQ_* waiting for the worker
+  uint32_t ac_req_id;
+  int32_t ac_req_src;
+  // A Nearby People recruit: the person the press saw, checked again before anything is sent.
+  uint64_t ac_req_h[2];
+  uint64_t ac_req_ptr;
+  uint64_t ac_req_model;
+  int32_t ac_result;  // GTAVI_ACTOR_R_* of the last action
+  uint32_t ac_result_tick;
+  uint32_t ac_result_id;
+  // Ambient changes still feed ac_result. The last addressed press keeps its own answer.
+  int32_t ac_reply;
+  uint32_t ac_reply_tick;
+  uint16_t ac_all_answer;   // result for ac_all_wait, before another person's upkeep
+  uint8_t ac_all_accepted;  // bits index the immutable ac_all_ids snapshot
+  uint8_t ac_all_pending;   // accepted Follow orders still awaiting their own join check
+  // --- Chauffeur (GTAVI_CH_*): one ride at a time, bound at the start to the driver (slot,
+  // handle), the vehicle, the played character and the destination.
+  int32_t ch_req;  // GTAVI_CH_REQ_* waiting for the worker
+  int32_t ch_speed_req;
+  float ch_req_dest[3];    // GTAVI_CH_REQ_TO's point (z NaN = the car's height)
+  int32_t ch_speed;        // the pace sent onto the running drive (task or cruise speed), -1 = none
+  uint8_t ch_retargeting;  // STARTING again after a retarget
+  int32_t ch_change_refused;  // GTAVI_CH_R_* of the last refused retarget (the ride went on)
+  uint32_t ch_change_tick;
+  int32_t ch_state;   // GTAVI_CH_S_*
+  int32_t ch_slot;    // the driving actor's slot
+  uint32_t ch_actor;  // original session serial, even during cancel readback
+  // A task can first appear after Stop. Keep its admission window through cancellation.
+  uint8_t ch_admit, atk_admit, face_admit, go_admit;
+  uint64_t ch_driver[2];
+  uint64_t ch_veh[2];
+  uint64_t ch_rider_gen;  // played_identity.generation at the start
+  uint64_t ch_veh_ptr;    // vehicle resolved at the start
+  float ch_dest[3];
+  float ch_start_dist;  // m, car to destination at the start (2D)
+  float ch_dist;        // m, at the last reading
+  uint32_t ch_frames;
+  int32_t ch_status;   // the last GET_SCRIPT_TASK_STATUS of task 205 on the driver
+  int32_t ch_result;   // GTAVI_CH_R_*
+  int32_t ch_outcome;  // the result the cancel confirms
+  uint32_t ch_tick;
+  uint32_t ch_sends;       // drive tasks sent
+  uint32_t ch_cancels;     // task-specific cancels sent
+  uint32_t ch_stop_sent;   // the unresolved ride's cancel for this Turn Off All was sent
+  uint32_t ch_handbacks;   // ends that handed the seated driver the wheel wait instead of a cancel
+  uint32_t ch_retargets;   // drive tasks re-sent during a ride (new point or waypoint)
+  uint32_t ch_speed_sets;  // SET_DRIVE_TASK_CRUISE_SPEED sent while 205 read active
+  uint32_t ch_pace_tick;   // when a pace asked during the ride was sent (the row names it a while)
+  uint32_t ch_cruise_due;  // Very Fast: the cruise speed above the task's 30 is still to be sent
+  uint32_t ch_end_handbacks;  // the wheel wait sent at once when 205 ended by itself
+  uint32_t ch_veh_clears;     // vehicle task clears sent on the ride's car
+  uint32_t ch_settle;         // frames a stopped ride's car has been read still moving
+  // --- People > [actor] > Attack (GTAVI_ATK_*).
+  int32_t atk_req;         // GTAVI_ATK_REQ_*
+  uint32_t atk_req_actor;  // the actor id the press named
+  uint64_t atk_req_h[2];   // the person the press saw (handle, CPed*, model)
+  uint64_t atk_req_ptr;
+  uint64_t atk_req_model;
+  int32_t atk_state;   // GTAVI_ATK_S_*
+  int32_t atk_slot;    // the attacker's actor slot
+  uint32_t atk_actor;  // its id
+  // The owner's identity generation at the press (0 = unconfirmed: the start refuses it).
+  uint32_t atk_req_gen;
+  uint64_t atk_h[2];  // the attacker's handle
+  uint64_t atk_t[2];  // the target's handle, CPed* and model
+  uint64_t atk_t_ptr;
+  uint64_t atk_t_model;
+  uint64_t atk_ped;  // the player's CPed* at the start
+  uint32_t atk_frames;
+  int32_t atk_status;   // the last GET_SCRIPT_TASK_STATUS of atk_task on the attacker
+  uint32_t atk_task;    // the script task the attack sent: GTAVI_ATK_TASK or _ANIMAL_TASK
+  int32_t atk_result;   // GTAVI_ATK_R_*
+  int32_t atk_outcome;  // the result the cancel confirms
+  uint32_t atk_tick;
+  uint32_t atk_sends;
+  uint32_t atk_cancels;
+  // --- Fighting Style (GTAVI_FIGHT_*): one request at a time; the result is per actor id.
+  int32_t fight_req;
+  uint32_t fight_req_actor;
+  int32_t fight_req_style;
+  int32_t fight_result;  // GTAVI_FIGHT_R_*
+  uint32_t fight_result_actor;
+  uint32_t fight_tick;
+  uint32_t fight_last_raw;    // the raw key at the last read (diagnostic)
+  uint32_t fight_last_flags;  // the flags byte at the last read (diagnostic)
+  uint64_t ped_brawl_comp_fn;
+  uint32_t fight_sets, fight_restores, fight_restore_misses, fight_superseded, fight_game_owned;
+  // --- Ride in Front (GTAVI_FRONT_*): one request at a time.
+  int32_t front_req;  // 0 none, 1 on, 2 off
+  uint32_t front_req_actor;
+  int32_t front_result;
+  uint32_t front_result_actor;
+  uint32_t front_tick;
+  int32_t front_last_decoded;  // the decoded field at the last read (diagnostic; -99 = none)
+  uint64_t ped_transport_comp_fn;
+  uint32_t front_sets, front_restores, front_restore_misses, front_superseded;
+  // --- People > [actor] > Go There (GTAVI_GO_*).
+  int32_t go_req;  // GTAVI_GO_REQ_*
+  uint32_t go_req_actor;
+  float go_req_pt[3];
+  float go_req_speed;
+  float go_speed;    // the speed the walk was last sent at (a pace change re-sends it)
+  int32_t go_state;  // GTAVI_GO_S_*
+  int32_t go_slot;
+  uint32_t go_actor;
+  uint64_t go_h[2];
+  float go_pt[3];
+  float go_start_dist;
+  float go_dist;  // m (3-D) at the last reading
+  uint64_t go_ped;
+  uint32_t go_frames;
+  int32_t go_status;  // the last GET_SCRIPT_TASK_STATUS of task 81 on the actor
+  int32_t go_result;  // GTAVI_GO_R_*
+  int32_t go_outcome;
+  uint32_t go_tick;
+  uint32_t go_sends;
+  uint32_t go_cancels;
+  // --- People > [actor] > Face Me (GTAVI_FACE_*).
+  int32_t face_req;  // GTAVI_FACE_REQ_*
+  uint32_t face_req_actor;
+  int32_t face_state;  // GTAVI_FACE_S_*
+  int32_t face_slot;
+  uint32_t face_actor;
+  uint64_t face_h[2];
+  uint64_t face_ped;  // the player's CPed* at the start (a character change ends it)
+  uint32_t face_frames;
+  int32_t face_status;  // the last GET_SCRIPT_TASK_STATUS of task 188 on the actor
+  int32_t face_result;  // GTAVI_FACE_R_*
+  int32_t face_outcome;
+  uint32_t face_tick;
+  uint32_t face_sends;
+  uint32_t face_cancels;
+  uint32_t go_come;  // the Go There under way was Come Here (the player's position at the start)
+  // --- Drunk (GTAVI_DRUNK_*): one request at a time; the result is per target (0 = the player).
+  int32_t drunk_req;
+  uint32_t drunk_req_target;
+  int32_t drunk_req_stage;
+  int32_t drunk_result;  // GTAVI_DRUNK_R_*
+  uint32_t drunk_result_target;
+  uint32_t drunk_tick;
+  uint32_t
+      drunk_pl_stage;  // the player's: the stage we set (0 = none), bound to the identity below
+  uint64_t drunk_pl_h[2];
+  uint64_t drunk_pl_ptr;
+  uint64_t drunk_pl_model;
+  int32_t drunk_pl_seen;    // the player's committed stage at the last read (-1 unknown)
+  uint32_t drunk_pl_watch;  // tick the menu last asked for the player's stage
+  float drunk_last_level;   // the level at the last read (diagnostic)
+  uint32_t drunk_sets, drunk_sobers, drunk_sober_misses, drunk_wore_off, drunk_game_owned,
+      drunk_dropped;
+  uint8_t release_fight_missed, release_front_missed;  // slots not proved restored this release
+  uint8_t release_people_missed;  // kinds of people with somebody it cannot confirm any more
+  uint8_t release_left_lost;      // the same, whose record was reused: never seen to go
+  uint8_t release_left;  // GTAVI_LEFT_*: taken or made, not let go and not seen gone; no hold
+  uint32_t drunk_release_issue_tick;
+  uint32_t ac_p_follow_sends, ac_p_follow_cancels, ac_p_follow_misses, ac_p_follow_unconfirmed_tick;
+  uint32_t ac_p_comp_restores, ac_p_comp_misses, ac_p_comp_unconfirmed_tick;
+  uint32_t ac_p_flee_restores, ac_p_flee_misses, ac_p_flee_unconfirmed_tick;
+  uint32_t ac_p_ally_restores, ac_p_ally_misses, ac_p_ally_unconfirmed_tick;
+  uint32_t ac_p_spawn_nogroups;
+#define GTAVI_ACTOR_FOLLOW_STOPS 8u
+  struct {
+    uint64_t h[2];
+    uint64_t ptr;
+    uint32_t tick;
+    uint8_t active;
+  } ac_follow_stops[GTAVI_ACTOR_FOLLOW_STOPS];
+  uint32_t guarded_end;
+  uint64_t ac_player_model;  // the character the actors were recruited by (a change releases them)
+  uint64_t ac_scratch[2];    // out-handle buffer for the search natives / by-reference release
+  uint64_t ac_req_veh[2];    // Get In: the vehicle the menu showed at the press
+  uint32_t ac_wheels;        // Take the Wheel tasks sent
+  uint32_t ac_rides;         // Ride With Them seat calls sent
+  int32_t ac_ride_pending;   // 1 while the seat below is read back
+  int32_t ac_ride_seat;      // the passenger seat of the last Ride With Them
+  uint32_t ac_ride_id;       // whose car (the actor's id)
+  uint32_t ac_ride_tick;     // when the seat call ran
+  uint64_t ac_ride_veh[2];   // the car
+  // An Everyone order: one actor per tick through that actor's own request.
+  int32_t ac_all_req;       // the order (GTAVI_ACTOR_REQ_*), 0 = none since launch
+  uint32_t ac_all_state;    // GTAVI_AC_ALL_*
+  uint32_t ac_all_ids[4];   // the actors at the press, by id (an id is never reused)
+  uint32_t ac_all_total;    // how many of them
+  uint32_t ac_all_next;     // the next one to ask
+  uint32_t ac_all_wait;     // the id asked last tick, its answer not yet read (0 = none)
+  uint32_t ac_all_ok;       // checked orders, or accepted orders on cancellation
+  uint32_t ac_all_failed;   // refused, gone or answered with a failure
+  uint32_t ac_all_fail_id;  // the first failure's actor
+  int32_t ac_all_fail_r;    // ... and its GTAVI_ACTOR_R_*
+  uint32_t ac_all_tick;     // when the state last changed
+  uint64_t ac_all_veh[2];   // Get In: the vehicle at the press
+  uint32_t ac_heals;        // Heal calls sent to a follower
+  // Ride With Them holds the player's no-auto-shuffle flag: without it the player shuffles across
+  // and pulls the driver out. Released when the player has left the ride's car, on a character
+  // change and at retirement.
+  uint32_t ac_wheel_wait_cancels;  // CANCEL_SCRIPT_TASK(219) when a wheel that sent the wait ends
+  uint8_t ac_ride_flag_held, ac_ride_flag_before;
+  uint64_t ac_ride_flag_ped, ac_ride_flag_h[2];
+  uint32_t ac_ride_flag_sets, ac_ride_flag_restores, ac_ride_flag_restore_misses;
+  // Diagnostic (GTAVI_ARM_DIAG_PCF51): PCF 51 was seen to drop during a ride. On alternate rides a
+  // flag read 0 is set again, at most GTAVI_RIDE_PCF_MAX times; the other rides only read.
+  int32_t ac_ride_pcf_ab;
+  uint32_t ac_ride_pcf_holds;  // holds started under the diagnostic (even or odd picks which kind)
+  uint8_t ac_ride_pcf_on;      // this hold re-asserts
+  uint32_t ac_ride_pcf_reasserts;  // in this hold
+  uint32_t ac_ride_pcf_drops;      // reads of 0 while riding, in this hold (both kinds)
+  uint32_t ac_ride_pcf_tick;
+  // Ride trace, read-only: what was sent and what the game reported, in order, so a driver leaving
+  // the seat can be placed between them. While an actor holds the wheel or a ride is on, a change
+  // of driver, player seat or task status (219 or 205) is logged too. The player seat is -1 with
+  // no player handle, 0 without a match to this car, 1 in it, or seat + 2 for a known passenger.
+  // In rt_ev the high byte is the GTAVI_RT_* code. Sign-extend the low 24 bits for signed values.
+  // The ring keeps the last GTAVI_RT_N events. Within one rt_tick, order is the sampling order.
+  // GTAVI_RT_SUBJECT marks another actor or car.
+#define GTAVI_RT_N 96u
+  uint32_t rt_n;
+  uint32_t rt_tick[GTAVI_RT_N];
+  uint32_t rt_ev[GTAVI_RT_N];
+  int32_t rt_slot;  // the actor slot sampled (-1 = none)
+  // last logged driver seat, player seat, 219, 205, member, PCF 51, driver in a vehicle (-99 = not
+  // yet)
+  int32_t rt_last[7];
+  // The reset-table flag masks (GTAVI_RT_PF_*) last read while PCF 51 read 1.
+  int32_t rt_pf_one, rt_pf_zero;
+  uint32_t rt_pf_tick;
+  // Diagnostic (GTAVI_ARM_DIAG_RIDE): 1 = on alternate rides an end by itself sends no wheel wait
+  // (GTAVI_RT_HANDBACK_SKIPPED).
+  int32_t ch_diag_ab;
+  uint32_t ch_diag_ends;
+  uint64_t rt_subject_veh[2];  // the car sampled at the last subject marker
+  uint32_t ch_ctx_actor;       // the menu actor driving the vehicle you ride in (0 = none / unread)
+  uint64_t ped_gait_comp_fn;  // bound by the loader, unused by the worker
+  uint32_t ac_strolls;
+  uint32_t ac_let_drives, ac_let_drive_left, ac_let_drive_stayed;
+  uint32_t ac_stroll_ends;  // a wander that read active, then inactive (they hold again)
+  // --- Looked At > Launch It (GTAVI_LAUNCH_*).
+  uint32_t lau_req;
+  uint64_t lau_h[2];  // the vehicle the press bound (handle, CVehicle*, model)
+  uint64_t lau_ptr;
+  uint64_t lau_model;
+  int32_t lau_state;  // 0 idle, 1 verifying
+  float lau_vz0;      // upward speed before
+  float lau_vz;       // the last reading after
+  uint32_t lau_frames;
+  int32_t lau_result;  // GTAVI_LAUNCH_R_*
+  uint32_t lau_tick;
+  uint32_t lau_sends;
+  // Looked At's hit point (the probe's first output vector) with the reading it came with.
+  float la_pt[3];
+  uint32_t la_pt_valid;
+  uint64_t ch_ctx_veh[2];   // that reading's vehicle
+  uint64_t ac_player_h[2];  // the player handle the actors joined (another handle releases them)
+  // Departures (gtavi_actor_departures): one record per released actor. A PENDING one, whose
+  // release is not settled yet, is never overwritten; recruits wait until every actor has a free
+  // record.
+  struct {
+    uint64_t h[2];  // the released handle (a copy: the release clears its argument)
+    uint64_t ptr;   // its resolved entity at release (identity)
+    uint64_t model;
+    uint32_t serial;   // the record's own serial (row identity, never reused; 0 = free)
+    uint32_t id;       // the actor's id (0 = a spawn that was never an actor)
+    uint32_t outcome;  // GTAVI_DEPART_*
+    uint32_t why;      // GTAVI_DEPART_WHY_*
+    uint32_t batch;    // the release-everyone batch it belongs to (0 = on its own)
+    uint32_t tick;     // tick_count of the release
+    uint32_t spawned;  // deleted (expected gone) rather than released (expected no longer ours)
+    uint32_t checks;   // checks made while PENDING
+    uint8_t p_cleanup_missed;   // reversible follower-strand cleanup failed or unconfirmed
+    uint8_t p_release_pending;  // waiting claim release deferred while actor lookup is unreadable
+    uint8_t sent;               // the hand-back or the delete was sent, whatever is observed later
+    uint8_t in_release;         // owed during the current Turn Off All or retirement: part of it
+  } ac_departs[8];
+  uint32_t ac_depart_serial;    // the last record serial
+  uint32_t ac_batch;            // the last release-everyone batch
+  uint32_t ac_rel_confirmed;    // telemetry: releases / deletions observed
+  uint32_t ac_rel_unresolved;   // ... still ours when the check window ended
+  uint32_t ac_lost;             // actors that disappeared before any release
+  uint32_t ac_depart_overflow;  // releases with no free record (never expected: recruits wait)
+  uint32_t ac_strays;           // following actors seen out of the group
+  uint32_t ac_boards;           // Get In tasks sent
+  uint32_t ac_recruits;         // telemetry: recruits verified
+  uint32_t ac_refusals;         // candidates refused
+  uint32_t ac_far_refusals;     // ... as farther than GTAVI_ACTOR_JOIN_RANGE_M
+  uint32_t ac_lead_refusals;    // ... as the leader of a group of their own
+  uint32_t ac_releases;         // actors released (any reason)
+  uint32_t ac_release_unverified;
+  // Group joins. A join is verified for GTAVI_ACTOR_JOIN_WINDOW_TICKS: right after a fight or a
+  // teleport it does not show on the next tick. A failure says which half failed and keeps the raw
+  // readings.
+  uint32_t ac_join_fail_claim;   // not a mission entity at the end of the window
+  uint32_t ac_join_fail_member;  // a mission entity, but never a member of the group
+  uint32_t ac_join_late;         // joins that showed only after the first tick
+  uint32_t ac_join_streak;       // failed joins in a row (a verified join resets it)
+  uint32_t ac_join_pause_tick;   // when the streak reached GTAVI_ACTOR_JOIN_STREAK_MAX (0 = none)
+  uint32_t ac_jf_tick;           // the last failure's tick (0 = none yet)
+  uint64_t ac_jf_group[2];       // the group handle it was asked to join
+  int64_t ac_join_size[2];  // GET_GROUP_SIZE's two output cells before the last join (-1 = no read)
+  int64_t ac_jf_size[2];    // ... before the last failed join
+  int32_t ac_jf_in_group;   // IS_PED_IN_GROUP at the failure (-1 = no read)
+  int32_t ac_jf_member;     // IS_PED_GROUP_MEMBER of that group at the failure
+  int32_t ac_jf_claimed;    // IS_ENTITY_A_MISSION_ENTITY at the failure
+  float ac_jf_dist;         // metres from the player at the failure (-1 = unknown)
+  int32_t ac_jf_player_combat;  // IS_PED_IN_COMBAT(player) at the failure (stock follower upkeep
+                                // skips joins while the player fights; -1 = no read)
+  uint32_t ac_rejoins;          // automatic rejoins sent (strayed followers)
+  uint32_t ac_keep_up;          // Keep Up requested (People; zeroed memory = off)
+  uint32_t ac_keepups;          // Keep Up: followers brought back from beyond GTAVI_ACTOR_KEEP_UP_M
+  uint64_t ac_group_row_fn;     // loader: the ped's group row by [ped+0x9c] (0 = no diagnosis)
+  uint64_t ped_comp_lookup_fn;  // loader: the ped component IS_PED_ON_FOOT uses unchecked
+  uint64_t ped_anim_comp_lookup_fn;  // loader: PLAY_ENTITY_SCRIPTED_ANIM's unchecked component
+  uint32_t ped_comp_misses;          // IS_PED_ON_FOOT calls skipped: the ped had no component
+  uint64_t ac_group_table;           // loader: the group pointer table the row's index selects
+  uint32_t ac_no_group;              // joins not sent: GET_PED_GROUP_INDEX(player) was empty
+  uint32_t ac_ng_tick;               // when the last diagnosis was taken
+  // The game's own steps to that group at the last empty read (gtavi_ac_group_diag; -1 = not
+  // reached): [0] player ped id [+0x9c], [1] row found, [2] row count +0x18, [3] row index +0x14,
+  // [4] group in the table, [5] group kind +0x1260 (6 = the player's group), [6] leader id +0xe80,
+  // [7] kind 6: slot byte +0x12e0; others: metadata present and enabled (+0x12f0, +0x22).
+  int32_t ac_ng[8];
+  int32_t ac_ng_in_group;  // IS_PED_IN_GROUP(player, 0) at the last empty read (-1 = no read)
+  // Table slot 0, where the player's kind-6 group is published, read whatever the row says, to tell
+  // a removed row from a cleared table: present, kind, leader id (-1 = not read).
+  int32_t ac_ng_slot0[3];
+  // Group re-acquire (GTAVI_ARM_DIAG_REGROUP only). On an empty read the game's own player-group
+  // setup, the routine world start runs, is called for the current player and the group read again.
+  // Both 0 = never called.
+  uint64_t ac_group_setup_fn;  // loader: the setup, taking the player's owner component + 0xa0
+  uint64_t ac_owner_comp_fn;   // loader: that component by [ped+0x9c]
+  uint32_t ac_regroups;        // setup calls made
+  uint32_t ac_regroup_ok;      // calls whose immediate readback showed the player leading slot 0
+  uint32_t ac_regroup_tick;    // the last call
+  int32_t ac_regroup_why;      // the last empty read: GTAVI_REGROUP_*
+  // The player's group when it is first found not to be the one a follower joined (gtavi_ac_member;
+  // taken once per loss, cleared by the next good join): [0] table slot 0 present, [1] its kind,
+  // [2] its leader token, [3] the player's ped id, [4] the player's row found, [5] that row's
+  // count, [6] the follower's ped id, [7] the player's health, [8] cached wanted level, [9] in a
+  // vehicle (-1 = unread). Convert a ped id to a token before comparing it to [2].
+  uint32_t ac_gl_tick;
+  int32_t ac_gl[10];
+  // The first tick a follower's periodic check read the player's ped state as the value the game's
+  // member pass takes for a leader who is down (0 = never). Cleared with ac_gl_tick.
+  uint32_t ac_p_state4_tick;
+  uint64_t ac_health_comp_fn;  // loader: the component that state hangs from (0 = not read)
+  uint32_t ac_wheel_waits;     // temp-action waits sent at the wheel
+  uint32_t ac_wheel_reseats;   // drivers sent back to the seat
+  uint32_t ac_wheel_yields;    // seat free with the player in that car: no re-seat
+  uint32_t bg_guard_applied;   // the player cannot be hurt by REL_PLAYER_ALLY (we set it; restored)
+  uint32_t bg_engagements;     // bodyguards tasked to fight
+  uint32_t ar_auto;  // loader (diagnostic): one snapshot GTAVI_AR_AUTO_TICK after arming, then
+                     // names for the first GTAVI_AR_AUTO_NAMES entries and the first's clips
+  uint32_t ar_auto_done;
+  // --- People > Nearby People (read-only; GTAVI_NP_*).
+  uint32_t np_ask_tick;   // the last tick the list was asked for (the scan runs only while asked)
+  uint32_t np_scan_tick;  // the last scan
+  uint32_t np_scans;      // telemetry
+  // Mission-flagged people seen, by population type 6, 7, any other, and how many carried a script
+  // extension.
+  uint32_t np_mission_pop[3];
+  uint32_t np_mission_ext;
+  uint32_t np_pool_fail;  // scans the pool guard refused
+  int32_t np_n;           // entries in np (-1 = never scanned)
+  uint32_t np_gen;        // bumps when the list's membership or order changes
+  gtavi_np_entry np[GTAVI_NP_MAX];
+  // --- Looked At (read-only line probe; GTAVI_LA_*).
+  uint32_t la_ask_tick;
+  uint32_t la_ticket;       // the probe in flight (its low 32 bits), 0 = none
+  uint64_t la_ticket_ped;   // the player CPed* when it was sent
+  uint32_t la_submit_tick;  // the last send
+  int32_t la_kind;          // GTAVI_LA_* of the last result, -1 = no reading
+  uint32_t la_gen;          // bumps when the reading or the pick changes
+  uint32_t
+      la_pick_ask_tick;  // last tick an open page asked for the pick (revalidates without probes)
+  gtavi_np_entry la;     // what the last result hit (a person: Nearby-style entry)
+  gtavi_np_entry la_next;
+  gtavi_np_entry la_pick;  // gtavi_looked_at_pick: kept while it resolves to the same person
+  uint32_t la_pick_valid;
+  uint32_t la_pick_tick;
+  uint64_t la_out_hit;  // the result's outputs, cleared before every poll
+  uint64_t la_out_end[2];
+  uint64_t la_out_nrm[2];
+  uint64_t la_out_ent[2];
+  uint32_t la_submits;  // telemetry
+  uint32_t la_polls;
+  uint32_t la_results;
+  uint32_t la_failed;  // no ticket, or a ticket gone without a result
+  uint32_t la_stale;   // results consumed for another character or after retirement
+  // Looked At could flicker or miss a car under the crosshair. These counters separate misses
+  // from hits without an entity. The camera position and direction are from the last submit.
+  uint32_t la_hits;
+  uint32_t la_ent_hits;
+  uint32_t la_kinds[5];
+  uint32_t la_held;           // misses that kept the last entity reading (GTAVI_LA_HOLD_RESULTS)
+  uint32_t la_cone_people;    // results the cone pick turned into a person
+  uint32_t la_cone_vehicles;  // ... into a vehicle
+  uint32_t la_miss;           // consecutive misses since the last entity reading
+  uint32_t la_actionable;   // the reading may be acted on (GTAVI_LA_ACT_BEHIND_M; never while held)
+  uint32_t la_unconfirmed;  // entity results shown but not actionable (behind a closer surface)
+  // The game's own targets at each result, for comparison only: [0] the player's target, [1] the
+  // interaction target. How often each named an entity, the same one as our reading, and one while
+  // our reading had none.
+  uint32_t la_gt_named[2];
+  uint32_t la_gt_same[2];
+  uint32_t la_gt_only[2];
+  uint64_t la_gt_last[2][2];  // the last identities it named
+  float la_cam[3];
+  float la_dir[3];
+  float la_rot[2];
+  uint32_t ac_call_leaves;  // Call Back from the wheel: leaves sent
+  uint32_t ac_group_moved;  // membership reads where the player's group was not the one joined
+  uint32_t ac_keep_up_store_fails;  // Keep Up changes the settings table had no room for
+  uint64_t ac_wanted_comp_fn;
+  gtavi_applied_ped ac_rg_player;
+  gtavi_regroup_read ac_rg_before;
+  gtavi_regroup_read ac_rg_after;
+  uint32_t ac_rg_tick;
+  int32_t ac_rg_wanted;
+  uint32_t ac_rg_wait;
+  uint32_t ac_rg_attempted;  // setup spent for this player until another pursuit
+  uint32_t ac_rg_ready;
+  uint32_t ac_rg_recruit_id;
+  uint64_t ac_rg_recruit_h[2];
+  uint32_t ac_rg_follow_tick;
+  int32_t ac_rg_member;
+  int32_t ac_rg_follower_combat;
+  uint32_t ac_rg_follow_leader;
+  uint32_t ac_rg_follow_samples;
+  float ac_rg_follow_player[3];    // last x, y and distance moved in the co-motion streak
+  float ac_rg_follow_actor[3];     // same for the recruit
+  uint64_t ac_rg_join_generation;  // played identity at the observed join
+  uint32_t ac_rg_needs_leader;     // revalidate the repaired group until follow is verified
+  uint8_t release_outcomes[GTAVI_RELEASE_COUNT];
+  uint8_t release_stand;  // captured Hold on a retained person, independent of later orders
+  uint8_t release_wheel;  // retained Take the Wheel has no verified entry or wait release
+  uint8_t release_ride;   // Ride With Them's seat setting was owed at its start and still is
+  uint8_t release_orders_timeout;  // another People order was outstanding at the Stop deadline
+  uint8_t release_play_as;  // the take in hand belongs to this release (gtavi_release_play_as)
+  uint32_t release_tracking;
+  uint32_t release_start_tick;
+  uint32_t release_walk;       // one more at each capture: a unit tells a new walk by it
+  uint32_t ac_remove_spawned;  // scoped removal can run beside an order for a recruited person
+  // People follower reliability, each set by its diagnostic (0 elsewhere).
+  uint32_t ac_p_follow_on;         // GTAVI_ARM_DIAG_PEOPLE_FOLLOW
+  uint32_t ac_p_companion_on;      // GTAVI_ARM_DIAG_PEOPLE_COMPANION
+  uint32_t ac_p_flee_on;           // GTAVI_ARM_DIAG_PEOPLE_FLEE
+  uint32_t ac_p_ally_on;           // GTAVI_ARM_DIAG_PEOPLE_ALLY
+  uint32_t ac_p_spawn_nogroup_on;  // GTAVI_ARM_DIAG_PEOPLE_SPAWN
+  uint64_t ac_p_block_comp_fn;     // loader (DIAG_PEOPLE_FLEE): event-block component lookup
+  uint64_t ac_p_keep_comp_fn;      // loader (DIAG_PEOPLE_FLEE): keep-task component lookup
+  uint8_t ac_p120_held, ac_p120_before;
+  uint8_t ac_sep_held;
+  float ac_sep_before;
+  uint64_t ac_p120_ped, ac_p120_h[2];
+  uint64_t ac_sep_ptr, ac_sep_group[2];
+  uint64_t bg_guard_ped, bg_guard_h[2];  // player ped identity that owns bg_guard_applied
+  uint32_t ac_p120_sets, ac_p120_restores, ac_p120_misses;
+  uint32_t ac_sep_sets, ac_sep_restores, ac_sep_misses;
+  uint8_t ac_recruit_source;
+  uint8_t ac_placement_pending[GTAVI_ACTORS_MAX];
+  uint32_t ac_recruit_join_id;
+  uint32_t ac_recruit_reply_tick;
+  int32_t ac_recruit_reply;
+  uint64_t anim_owner;       // CPed behind the player handle at the request
+  uint64_t anim_generation;  // played sample owning the clip and its receipt
+  // The car held at the wheel, then checked until the driver leaves the seat.
+  uint64_t ac_wheel_ptr[GTAVI_ACTORS_MAX];
+  uint32_t ac_wheel_id[GTAVI_ACTORS_MAX];
+  // A refusal or stop before dispatch belongs to the offer, not the previous ride.
+  struct {
+    uint64_t veh[2];
+    uint32_t actor;
+  } ch_offer_result;
+  uint64_t ac_all_generation;  // player at the Everyone press
+  // A new press may be queued while the previous seat is still awaiting readback.
+  struct {
+    uint64_t request;
+    uint64_t generation;
+    uint64_t ptr;
+    uint32_t id;
+    uint32_t rider_id;     // the entity id of ac_ride_flag_ped
+    uint8_t restore_wait;  // nonzero once the flag is only owed back: updates, up to the wait's end
+  } ac_ride_origin;
+  // The person a release or stop under way is about (gtavi_guard_open): while on, every native
+  // first asks whether they are still someone other than the player.
+  struct {
+    uint64_t h[2];
+    uint64_t ptr;
+    uint8_t on, refused;
+    uint8_t saved[1600];  // what a refusal puts back (GTAVI_GUARD_BYTES); one scope at a time
+  } ped_guard;
+  uint8_t ac_stop_owed;    // slots whose Turn Off All stop was refused: sent again until ...
+  uint8_t ac_sober_owed;   // ... and the ones whose Sober was
+  uint8_t ac_batch_slots;  // who is in the release-everyone batch being sent (GTAVI_AC_BATCH_OPEN)
+  uint32_t ac_stop_tick;   // GTAVI_DEPART_CHECK_TICKS after this one

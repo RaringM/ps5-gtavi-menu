@@ -1,0 +1,265 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) RaringM
+// The part of gtavi_worker_mem (menu/core/worker_core.h) that features/weapons works with. Included inside the structure.
+
+  int32_t ammo_requested;     // Infinite Ammo toggle
+  int32_t ammo_applied;       // flag asserted by us (release owed)
+  uint32_t ammo_frames;       // frames serviced while on (re-assert period)
+  uint32_t ammo_write_count;  // SET_PED_INFINITE_AMMO_CLIP calls
+  uint32_t refill_count;      // Refill Ammo jobs started
+
+  // Refill Ammo: every held firearm's ammo type is set to its maximum, GTAVI_AMMO_SPECS_PER_FRAME
+  // specs a frame. SET runs with the home script.
+  int32_t refill_active;   // a refill job is running
+  int32_t refill_cursor;   // next spec index
+  uint32_t refill_held;    // specs found held by the running / last job
+  uint32_t refill_set;     // SET_PED_AMMO_BY_TYPE calls by the running / last job
+  uint32_t refill_failed;  // held specs whose ammo type had no readable maximum
+  uint64_t refill_h[2];    // the player the job started on (0 = not bound yet)
+  uint64_t refill_ped;     // and its CPed*, kept beside the handle across every batch
+  int32_t refill_max_out;  // GET_MAX_AMMO out-parameter
+  int32_t refill_result;   // GTAVI_REFILL_R_* of the last job (row outcome)
+  uint32_t refill_tick;
+  // Shot effect channels (read only), sampled every readings period: the player's effect component
+  // (ped_effect_row_fn([actor+0x9c]) slot 51, row +0x1050, the one the game's DOUBLE_SHORT shotgun
+  // setter 0xfc2fb742a0e6a6f3 writes) and its two flag bytes, each a [data, key] pair
+  // (gtavi_sfx_decode). Logical byte of +0x10a: bit 0 the DOUBLE_SHORT shotgun, bit 1 the sibling
+  // setter 0x080ffe81eda3499e, bit 2 a third effect the consumer tests; +0x108 bit 0 the
+  // independent channel. All active low (clear = on).
+  uint64_t ped_effect_row_fn;  // loader: leaf 0x00078880 (0 = no sample)
+  uint64_t sfx_actor;          // the actor the sample is of (the player ped global's CPed*)
+  int32_t sfx_ok;              // GTAVI_SFX_*
+  uint8_t sfx_raw[4];          // bytes +0x108..+0x10b as read (valid when sfx_ok == READ)
+  uint32_t sfx_logical;        // gtavi_sfx_decode(+0x10a, +0x10b)
+  uint32_t sfx_logical_108;    // gtavi_sfx_decode(+0x108, +0x109)
+  int32_t sfx_double_short;    // 1 on (logical bit 0 of +0x10a clear), 0 off, -1 not read
+  uint32_t sfx_tick;           // tick of the sample (0 = none)
+  uint32_t sfx_reads;          // samples taken (read or refused)
+  uint32_t sfx_changes;        // reads whose bit 0 differs from the previous read
+  // Weapons > Explosive Rounds and Fire Rounds: each toggle's request, bound to the actor it was
+  // made on, and our ownership of that actor's bit, read back right after each setter call. Needs
+  // ped_effect_row_fn.
+  gtavi_shot_ctl shot[GTAVI_SHOT_COUNT];  // GTAVI_SHOT_EXPLOSIVE, GTAVI_SHOT_FIRE
+  uint32_t put_away_enabled;  // Put Away and Apply Exactly offered
+
+  // --- Weapons > Return to Remembered Weapon (GTAVI_WRET_*).
+  uint32_t wret_req;      // GTAVI_WRET_REQ_* from the menu
+  uint32_t wret_valid;    // 1 while a remembered item is held for wret_ped
+  uint32_t wret_guid[4];  // the remembered item's full GUID (four VM dwords, the game's order)
+  uint64_t wret_spec;     // its spec (the name), 0 when the spec read failed
+  uint64_t wret_ped;      // the CPed* it was remembered on
+  uint64_t wret_h[2];     // ...and that ped's handle
+  uint32_t wret_frames;   // readback frames left after a select
+  int32_t wret_result;    // GTAVI_WRET_R_*
+  uint32_t wret_tick;
+  int32_t wret_last;      // which row the result belongs to: GTAVI_WRET_REQ_*
+  uint32_t wret_selects;  // telemetry: BY_GUID calls sent
+
+  // --- Weapon give. One at a time, bound to the character (CPed) it was requested for. A given
+  // weapon stays with the character, so there is nothing to release: release_all only drops a
+  // request and stops a running readback. The add-item operation we build must live in worker
+  // memory: outside the script VM's heap the natives skip a garbage collector mark that would be
+  // wrong for it.
+  int32_t wgive_enabled;       // loader: 0 = the Weapon Browser gives nothing
+  uint32_t wgive_request;      // WEAPONSPEC requested by the menu (0 = none)
+  uint64_t wgive_generation;   // coherent player identity at the request
+  int32_t wgive_state;         // GTAVI_WGIVE_IDLE / _VERIFY
+  int32_t wgive_result;        // GTAVI_WGIVE_R_* of the last request
+  uint32_t wgive_result_tick;  // tick_count when wgive_result was reported
+  uint32_t wgive_spec;         // spec of the running / last give (the catalog entry id)
+  uint64_t wgive_ped;          // CPed* of the running / last give
+  uint32_t wgive_inv;          // inventory id used (from _INVENTORY_GET_INVENTORY_ID_FROM_PED)
+  uint32_t wgive_pathset;      // _ITEMDATABASE_GET_ITEM_PATHSET(spec, joaat("default"), 0)
+  uint64_t wgive_op_addr;      // address of the forged op passed in cell 1 (0 = never called)
+  uint64_t wgive_ret;          // the submit's return cell (a transaction id, or the failure value)
+  uint32_t wgive_fail_value;   // u32 [inv_fail_value_addr] read just before the call
+  int32_t wgive_has_before;    // HAS_PED_GOT_WEAPON(ped, spec, -1, 0) at the precheck
+  int32_t wgive_count_before;  // ITEM_COUNT(inv, spec, 1) at the precheck
+  int32_t wgive_has_after;     // the same at the last readback
+  int32_t wgive_count_after;
+  // Placement and ownership. Owned = HAS_PED_GOT_WEAPON, or a record keyed spec among the weapon
+  // container's children in the owned slot. The item count is telemetry only.
+  int32_t wgive_wc_ok;            // ROOT_GUID returned 1 and the record's key is the container
+  uint32_t wgive_wc_guid[4];      // weapon container GUID: the op's parent and the check's item
+  uint32_t wgive_wc_key;          // GET_ITEM(inv, &wc) key
+  uint32_t wgive_slot;            // op +0x3C as submitted
+  int32_t wgive_owned_before;     // owned-slot membership at the precheck: 1, 0, -1 unreadable
+  int32_t wgive_owned_after;      // the same at the last readback
+  uint32_t wgive_owned_n_before;  // CHILDREN_IN_SLOT_COUNT(inv, &wc, owned) at the precheck
+  uint32_t wgive_owned_n_after;   // the same at the last readback
+  uint32_t wgive_wait;            // readback frames left
+  uint32_t wgive_frames;          // readback frames used by the running / last give
+  uint32_t wgive_calls;           // submit calls issued (lifetime; at most one per give)
+  uint32_t wgive_ammo;     // ammo top-ups started (the Refill Ammo job) after a confirmed give
+  uint64_t wgive_desc[3];  // forged VM type descriptor: [2] = GTAVI_VMTYPE_INV_ADD_ITEM_OP
+  uint64_t wgive_op[GTAVI_WGIVE_OP_SIZE / 8];  // forged add-item op (layout: GTAVI_WGIVE_OP_*)
+  // "Already owned" hints for the browser, read while the menu is open, GTAVI_AMMO_SPECS_PER_FRAME
+  // entries a frame, with each entry's item-database checks once per process. A hint only: every
+  // give checks again. Bit i = gtavi_weapon_entries[i].
+  uint64_t wgive_scan_ped;                     // CPed* the bits below belong to (0 = none)
+  uint64_t wgive_scan_generation;              // its played_identity.generation (0 = none)
+  uint32_t wgive_scan_inv;                     // inventory id read at the start of the last pass
+  uint32_t wgive_scan_cursor;                  // next entry index
+  uint32_t wgive_scan_passes;                  // completed passes
+  uint32_t wgive_scanned[GTAVI_WGIVE_BITS];    // entry read for this character
+  uint32_t wgive_held[GTAVI_WGIVE_BITS];       // HAS_PED_GOT_WEAPON was 1
+  uint32_t wgive_dbchecked[GTAVI_WGIVE_BITS];  // item-database checks done (process lifetime)
+  uint32_t wgive_dbok[GTAVI_WGIVE_BITS];       // key valid and default pathset > 0
+  // Weapon Browser card (gtavi_weapon_state): the entry the card asked for last, sampled every
+  // GTAVI_WS_PERIOD ticks while asked. Readings: -1 unknown, 0, 1 (four separate states).
+  uint32_t wst_slot;      // gtavi_weapon_entries index + 1 (0 = none asked)
+  uint32_t wst_ask_tick;  // tick of the last ask (0 = never)
+  uint64_t wst_idgen;     // played_identity.generation the readings belong to
+  uint32_t wst_next;      // tick of the next sample
+  uint32_t wst_ready;     // 1 after the first sample for wst_slot on wst_idgen
+  uint32_t wst_gen;       // moves when a reading changes or the readings reset
+  uint32_t wst_samples;   // samples taken (lifetime)
+  int8_t wst_owned;       // owned-slot record (stock func_636EB1); -1 off-character or unreadable
+  int8_t wst_located;     // the weapon card reports -1 (location unknown)
+  int8_t wst_with_you;    // HAS_PED_GOT_WEAPON(player, spec, -1, 0)
+  int8_t wst_on_wheel;    // always -1: no wheel-slot reader
+  // --- Weapon Browser "with you" scan (gtavi_weapon_carried): GTAVI_WSC_PER_TICK catalog entries
+  // per tick while asked, plus the weapon in hand.
+  uint32_t wsc_ask_tick;                 // tick of the last ask (0 = never)
+  uint64_t wsc_ped;                      // CPed* the readings belong to
+  uint64_t wsc_h[2];                     // ...and its handle
+  uint32_t wsc_cursor;                   // next entry to read
+  uint32_t wsc_next;                     // tick the next pass may start (after a full pass)
+  uint32_t wsc_gen;                      // moves when any reading changes or they reset
+  uint64_t wsc_idgen;                    // played_identity.generation the readings belong to
+  uint32_t wsc_passes;                   // full passes completed (lifetime)
+  uint32_t wsc_known[GTAVI_WGIVE_BITS];  // bit i: entry i has been read on wsc_ped
+  uint32_t wsc_has[GTAVI_WGIVE_BITS];    // bit i: HAS_PED_GOT_WEAPON(player, spec i) was 1
+  uint32_t wsc_hand_next;                // tick of the next in-hand read
+  int32_t wsc_hand_known;                // 1 while the last read gave a spec (0 = unknown)
+  uint32_t wsc_hand;                     // GET_CURRENT_PED_WEAPON's spec when known
+  // --- Weapon Browser Equip (gtavi_weapon_equip_request; GTAVI_WEQ_*). One request at a time.
+  uint32_t weq_req;     // spec requested by the menu (0 = none)
+  uint32_t weq_spec;    // spec of the running / last equip
+  uint64_t weq_ped;     // CPed* it was sent on
+  uint64_t weq_h[2];    // ...and its handle
+  uint32_t weq_frames;  // readback frames left (0 = not verifying)
+  int32_t weq_result;   // GTAVI_WEQ_R_*
+  uint32_t weq_tick;    // tick weq_result was reported
+  uint32_t weq_sends;   // telemetry: SET_CURRENT_PED_WEAPON calls sent
+  // --- Give into the inventory (gtavi_feature_weapon_give_inventory; GTAVI_WGI_*). One request at
+  // a time; holds nothing.
+  uint32_t wgi_req;        // spec requested by the menu (0 = none)
+  uint32_t wgi_spec;       // spec of the running / last request
+  uint32_t wgi_state;      // GTAVI_WGI_IDLE / _GIVE / _VERIFY
+  uint32_t wgi_frames;     // frames left in the running state
+  uint64_t wgi_ped;        // CPed* it runs on
+  uint64_t wgi_h[2];       // ...and its handle
+  uint32_t wgi_inv;        // the character inventory id (the retrieve's cell 0)
+  uint32_t wgi_guid[4];    // the owned record's GUID as the walk wrote it (the retrieve's cell 1)
+  int32_t wgi_room;        // the room native's answer for that record: 1, 0, -1 not asked
+  int32_t wgi_result;      // GTAVI_WGI_R_*
+  uint32_t wgi_tick;       // tick wgi_result was reported
+  uint64_t wgi_ret;        // the retrieve's return cell: a transaction id, 0 = refused
+  uint32_t wgi_waited;     // readback frames used after the retrieve
+  uint32_t wgi_sends;      // telemetry: retrieve calls sent
+  uint32_t wgi_gives;      // telemetry: gives started for a missing record
+  uint32_t wgi_busy;       // telemetry: requests refused while one ran
+  int32_t wgi_enabled;     // loader: 1 = offered
+  uint32_t wgi_busy_spec;  // ...the spec of the last one
+  uint32_t wgi_busy_tick;  // ...and its tick
+  // Add All Owned (gtavi_feature_weapon_give_inventory_all; GTAVI_WGI_ALL_*): the request above,
+  // once for each catalog entry that has an owned record.
+  uint32_t wgi_all_state;  // GTAVI_WGI_ALL_*
+  uint32_t wgi_all_next;   // the next catalog entry to examine
+  uint32_t wgi_all_spec;   // the entry found owned: to request next, or being requested (0 = none)
+  uint32_t wgi_all_sent;   // 1 while the request for wgi_all_spec runs
+  // Entries found with an owned record so far; final once the run has finished. Each is requested,
+  // also one already with you (which ends ALREADY), unless the run is cancelled first.
+  uint32_t wgi_all_total;
+  uint32_t wgi_all_done;            // requests that ended with a result of their own
+  uint32_t wgi_all_ok;              // ...of them VERIFIED, GIVEN or ALREADY
+  int32_t wgi_all_last_fail;        // the last other GTAVI_WGI_R_*, or what cancelled it (0 = none)
+  uint32_t wgi_all_last_fail_spec;  // ...its entry (0 = none was being requested)
+  uint32_t wgi_all_tick;            // tick of the last wgi_all_state change
+  uint32_t wgi_all_busy;            // telemetry: starts refused while a run or a request ran
+  uint64_t wgi_all_ped;             // CPed* the run is bound to (0 = not bound yet)
+  uint64_t wgi_all_generation;      // sampled ped and both handle words
+  uint64_t wgi_all_model;           // model at the loadout press
+  // Give All: the same run, which also requests every covered firearm without an owned record, so
+  // the request gives it first. 0 = Add All Owned.
+  uint32_t wgi_all_give;
+  uint32_t wgi_all_full;  // requests that ended CLASS_FULL: owned, no room to carry it
+  // Weapon pickup (GTAVI_ARM_DIAG_PICKUP): GTAVI_PK_*.
+  int32_t pk_enabled;
+  int32_t pk_req;    // GTAVI_PK_REQ_*
+  int32_t pk_state;  // GTAVI_PK_S_*
+  int32_t pk_result;
+  uint32_t pk_tick;
+  uint64_t pk_h[2];   // the pickup the create returned
+  uint64_t pk_owner;  // the script thread it was registered under, and that thread's id
+  uint32_t pk_owner_id;
+  uint64_t pk_handler;     // that thread's handler at the create (+0x380; never null)
+  uint64_t pk_player_ptr;  // the player the HAS readings belong to
+  uint64_t pk_player_h[2];
+  int32_t pk_kind;  // the weapon catalog index dropped (or asked for)
+  int32_t pk_req_kind;
+  uint32_t pk_spec;  // the spec of the kind dropped (readouts read it; pk_kind is a catalog index)
+  int32_t pk_has_before;  // HAS(its weapon) at the drop (0: the test needs one you do not carry)
+  int32_t pk_has_now;
+  int32_t pk_exists;  // the last DOES_PICKUP_EXIST reading (-1 none)
+  uint32_t pk_wait;   // removal: ticks left to see it gone
+  float pk_xyz[3];
+  uint32_t pk_creates, pk_removes, pk_collected, pk_gone, pk_owner_gone, pk_unconfirmed,
+      pk_refusals;
+  uint32_t pk_has_early;  // checks where HAS read 1 while ours still existed (same player)
+  int32_t pk_obj_exists;  // the last DOES_PICKUP_OBJECT_EXIST reading (-1 none or not bound)
+  uint32_t pk_obj_seen;   // its object read present since the drop (a gone object then = taken)
+  int32_t pk_after;       // the result a pending removal of a taken pickup's placement reports
+  // Aim diagnostic (GTAVI_ARM_DIAG_AIM; read only): the four aim getters in the same tick, every
+  // GTAVI_AIM_DIAG_PERIOD frames, in GTAVI_AIM_G_* order. A hit is a return of 1 with a non-zero
+  // handle that is not the player. Hits are also counted per player state (GTAVI_AIM_S_*).
+  int32_t aim_diag_enabled;  // loader: 1 only in the aim diagnostic
+  uint32_t aim_polls;
+  uint32_t aim_hits[4];
+  uint32_t aim_polls_by_state[4];    // polls per GTAVI_AIM_S_* state
+  uint32_t aim_hits_by_state[4][4];  // [state][getter]
+  uint32_t aim_ret_last;             // bit g: getter g returned 1 on the latest poll (hit or not)
+  uint32_t aim_state_last;           // GTAVI_AIM_S_* of the latest poll
+  uint32_t aim_same_la[4];         // ... naming the entity Looked At shows (only while it is open)
+  uint32_t aim_writes_on_miss[4];  // returned 0 but wrote the buffer (never, by the contract)
+  uint64_t aim_last[4][2];         // the last handle each one named
+  uint32_t aim_mask_last;          // bit g: getter g hit on the latest poll
+  uint32_t aim_mask_hist[16];      // polls by hit mask: which getters agree, in which combination
+  uint32_t wgi_list_n;             // a list run's specs (Saved Loadouts' Apply); 0 = a catalog run
+  uint32_t wgi_list[16];           // GTAVI_WGI_LIST_MAX, in the order asked
+  int32_t wgi_list_r[16];          // each one's GTAVI_WGI_R_* (NONE until it is examined)
+  uint32_t lo_req;                 // GTAVI_LO_REQ_*: Saved Loadouts' request waiting (0 = none)
+  int32_t lo_index;                // the loadout it is for (delete, rename)
+  gtavi_saved_loadout lo_pending;  // a save's record, a rename's name
+  int32_t lo_result;               // GTAVI_LO_R_* of the last request
+  int32_t lo_result_index;         // ...and the loadout it left (saved, renamed), -1 = none
+  uint32_t lo_result_tick;
+  uint32_t wgi_all_runs;  // runs started, one refused inside a mission included (not BUSY): its id
+  // Put Away and Apply Exactly (weapons_stow.c), published each tick for the rows: first the one
+  // stow (its weapon, its result, whether it is still being verified, and the weapon in hand at the
+  // last send, 0 = unread), then the run over a list (GTAVI_WGI_ALL_* state, size, next entry,
+  // phase 0 = stow or 1 = ask back, and what ended the stow phase), then each listed weapon with
+  // its GTAVI_WSTOW_R_*.
+  uint32_t stow_spec;
+  int32_t stow_result;
+  uint32_t stow_state;
+  uint32_t stow_hand;
+  uint32_t stow_sends;
+  uint32_t stow_verified;
+  uint32_t stow_unverified;
+  uint32_t stow_list_state;
+  uint32_t stow_list_n;
+  uint32_t stow_list_next;
+  uint32_t stow_phase;
+  int32_t stow_why;
+  uint32_t stow_back_sends;
+  uint32_t stow_back_returned;
+  uint32_t stow_back_still_away;
+  uint32_t stow_settled;
+  uint32_t stow_list_spec[16];  // GTAVI_WGI_LIST_MAX
+  int32_t stow_list_r[16];
+  uint32_t sfx_enabled;  // Fire Rounds and periodic shot-effect sampling
+  gtavi_shot_history shot_history[GTAVI_SHOT_COUNT];
+  uint32_t wgi_allow_give;   // this request came through Give or Give All
+  uint32_t wgi_all_unowned;  // with you but no owned record

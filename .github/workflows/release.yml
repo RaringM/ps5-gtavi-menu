@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) RaringM
+# Builds the program of a version tag, or of a candidate for one, and opens a draft release with it. A person reads
+# the draft and publishes it. The tag names the file that was played: any other file is no release.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+    branches: ["candidate/**"]
+
+permissions:
+  contents: write # to open the release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Fetch the source
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q .
+          login=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git -c "http.extraHeader=Authorization: Basic $login" fetch -q --depth 1 \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "+$GITHUB_REF:refs/build/source"
+          git checkout -q --detach refs/build/source
+          expected=$(git rev-parse --verify "$GITHUB_SHA^{commit}")
+          [ "$(git rev-parse HEAD)" = "$expected" ] || { echo "::error::the source ref moved"; exit 1; }
+      - name: Fetch the base image
+        # An image server can refuse a pull for minutes at a time.
+        run: |
+          base=$(sed -n 's/^ARG MENU_BASE=//p' Containerfile)
+          for pause in 30 60 120 240 480; do
+            docker pull -q "$base" && exit 0
+            sleep "$pause"
+          done
+          docker pull -q "$base"
+      - name: Build the menu
+        run: |
+          docker build --no-cache -f Containerfile -o build .
+          cd build && sha256sum gtavi-menu.elf | tee SHA256SUMS
+      - name: Compare it with the version and the file that was played
+        run: |
+          version=v$(sed -n 's/^#define GTAVI_MENU_VERSION "\(.*\)"$/\1/p' src/menu/core/menu_version.h)
+          [[ $version =~ ^v[0-9]+[.][0-9]+[.][0-9]+$ ]] ||
+            { echo "::error::$version is no release version"; exit 1; }
+          [ "$GITHUB_REF_TYPE" = tag ] || exit 0
+          [ "$version" = "$GITHUB_REF_NAME" ] || { echo "::error::the source is $version"; exit 1; }
+          git cat-file -p refs/build/source | grep -qx "SHA-256: $(cut -d' ' -f1 build/SHA256SUMS)" ||
+            { echo "::error::this is not the file named in the tag"; exit 1; }
+      - name: Open the draft release
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          api() { curl -fsS --max-time 120 -H "Authorization: token $TOKEN" "$@"; }
+          name=${GITHUB_REF_NAME//\//-}
+          awk '/^## /{n++} n==1' CHANGELOG.md >build/notes.txt
+          jq -n --arg name "$name" --arg commit "$GITHUB_SHA" --rawfile notes build/notes.txt \
+            '{tag_name: $name, target_commitish: $commit, name: $name, body: $notes, draft: true}' >build/release.json
+          api -H "Content-Type: application/json" -d @build/release.json \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/releases" >build/opened.json
+          # A half-filled draft is taken back, so that the job can run again.
+          set -E
+          trap 'api -X DELETE "$(jq -r .url build/opened.json)"' ERR
+          upload=$(jq -r .upload_url build/opened.json)
+          for file in gtavi-menu.elf SHA256SUMS; do
+            api -H "Content-Type: application/octet-stream" --data-binary "@build/$file" \
+              "${upload%%\{*}?name=$file" >/dev/null
+          done

@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) RaringM
+// Held bits: GTAVI_HELD_BIT(word, bit, ID, "Still held name", "tool_name") or GTAVI_HELD_BIT_BY.
+//
+// One line per bit of the worker's two held words: word 1 is held_mask (GTAVI_HELD_<ID>), word 2 is
+// held_mask_ext (GTAVI_HELD2_<ID>). The bit number is explicit, never positional. The defines are
+// in worker_held_bits.h, generated from this file. worker_held.c expands the "Still held" names.
+// The retirement tool reads its own names directly from this list so they take no worker space.
+//
+// To add a bit: append one line to word 2 with the next bit (word 1 is full; word 2 is 64 bits
+// wide, bits 0-63), then regenerate the header. The bit and the tool name of an existing line never
+// change (a test pins them): older builds are read with them. A "Still held" report names the first
+// set bit in line order, so lines are appended, never sorted.
+//
+// A bit that one field of the worker memory sets while it is nonzero is a GTAVI_HELD_BIT_BY line:
+// the same five arguments, then the unit and the field. The tick ORs `m->field ? bit : 0` into its
+// word; every other bit's term is a row of units.def. Not a header: include only with
+// GTAVI_HELD_BIT defined.
+#ifndef GTAVI_HELD_BIT_BY
+#define GTAVI_HELD_BIT_BY(w, b, id, name, tool, unit, field) GTAVI_HELD_BIT(w, b, id, name, tool)
+#endif
+
+// Word 1: held_mask. Every bit is assigned.
+GTAVI_HELD_BIT_BY(1, 0, GOD, "God Mode", "god_mode", player, god_applied)
+GTAVI_HELD_BIT_BY(1, 1, WEATHER, "Weather", "weather", world, weather_applied)
+GTAVI_HELD_BIT(1, 2, WANTED, "Never Wanted", "never_wanted")
+GTAVI_HELD_BIT_BY(1, 3, AMMO, "Infinite Ammo", "infinite_ammo", weapon_legacy, ammo_applied)
+GTAVI_HELD_BIT(1, 4, TELEPORT, "Teleport", "teleport")
+// A model streaming request we still own.
+GTAVI_HELD_BIT(1, 5, MODEL, "Vehicle spawn", "model_request")
+// Native presenter objects still in the HUD movie.
+GTAVI_HELD_BIT(1, 6, SCALEFORM, "Menu display", "scaleform")
+GTAVI_HELD_BIT_BY(1, 7, BREATH, "Infinite Breath", "breath", player, breath_applied)
+GTAVI_HELD_BIT_BY(1, 8, RAGDOLL, "No Ragdoll", "ragdoll", player, ragdoll_applied)
+// Retired: Fast Run withdrawn, never set (old artifacts).
+GTAVI_HELD_BIT(1, 19, RUN_RATE, "Fast Run", "run_rate")
+// Retired: Weapon Sets withdrawn, never set (old artifacts).
+GTAVI_HELD_BIT(1, 9, MISSION_INV, "Weapon Sets", "mission_inventory")
+GTAVI_HELD_BIT(1, 10, VEH_GOD, "Vehicle God Mode", "vehicle_god")
+GTAVI_HELD_BIT(1, 11, VEH_TYRES, "Bulletproof Tires", "vehicle_tyres")
+GTAVI_HELD_BIT_BY(1, 12, CLOCK, "Freeze Time", "clock_freeze", world, clock_frozen)
+GTAVI_HELD_BIT(1, 13, WANTED_LOCK, "Lock Wanted Level", "wanted_lock")
+GTAVI_HELD_BIT_BY(1, 14, INVISIBLE, "Invisible", "invisible", player, invis_applied)
+GTAVI_HELD_BIT_BY(1, 23, ANIM, "Performance", "anim", anim, anim_dict_held)
+// Menu-owned actors exist.
+GTAVI_HELD_BIT(1, 24, ACTORS, "Actors", "actors")
+GTAVI_HELD_BIT(1, 25, SCENARIO, "Scenario", "scenario")
+// Our applied look is on (or a look job runs).
+GTAVI_HELD_BIT(1, 26, LOOK, "Character look", "look")
+// Retired: Calm Wind withdrawn, never set (old artifacts).
+GTAVI_HELD_BIT(1, 28, WIND, "Calm Wind", "wind")
+// A card picture is requested or held.
+GTAVI_HELD_BIT_BY(1, 29, PREVIEW, "Vehicle Picture", "picture", pictures, preview_held)
+GTAVI_HELD_BIT_BY(1, 15, TIMESCALE, "Slow Motion", "timescale", world, timescale_applied)
+GTAVI_HELD_BIT_BY(1, 16, SUPER_JUMP, "Super Jump", "super_jump", player, sj_applied)
+GTAVI_HELD_BIT_BY(1, 17, NOCLIP, "No-Clip", "noclip", noclip, nc_held)
+GTAVI_HELD_BIT_BY(1, 18, EFFECT, "Screen effect", "effect", effects, fx_hash)
+GTAVI_HELD_BIT(1, 20, VEH_FUEL, "Infinite Fuel", "vehicle_infinite_fuel")
+GTAVI_HELD_BIT(1, 21, VEH_PROOFS, "Vehicle Proofs", "vehicle_proofs")
+GTAVI_HELD_BIT(1, 22, VEH_SPEED, "Top Speed", "vehicle_top_speed")
+GTAVI_HELD_BIT_BY(1, 30, VEH_LOCK, "Door Lock", "vehicle_lock", vehicle_body, lock_owned)
+// Our first-person override is set.
+GTAVI_HELD_BIT_BY(1, 27, FIRST_PERSON, "First Person", "first_person", camera, fp_applied)
+GTAVI_HELD_BIT(1, 31, OBJECTS, "Objects", "objects")
+
+// Word 2: held_mask_ext.
+// A Play As is active or its return is unresolved.
+GTAVI_HELD_BIT(2, 0, PLAY_AS, "Play As", "play_as")
+// Our halt is active or its release is unconfirmed.
+GTAVI_HELD_BIT(2, 1, HALT, "Controlled Stop", "controlled_stop")
+// Our drive task is on, or its cancel unconfirmed.
+GTAVI_HELD_BIT(2, 2, RIDE, "Chauffeur", "chauffeur")
+// Our combat task is on, or its cancel unconfirmed.
+GTAVI_HELD_BIT(2, 3, ATTACK, "Attack", "attack")
+// Our walk task is on, or its cancel unconfirmed.
+GTAVI_HELD_BIT(2, 4, GO, "Go There", "go_there")
+GTAVI_HELD_BIT(2, 5, FACE, "Face Me", "face_me")
+// Stay On Bike is set on a character.
+GTAVI_HELD_BIT_BY(2, 6, BIKE, "Stay On Bike", "stay_on_bike", player, bike_applied)
+// Retired: Headlights withdrawn, never set (old artifacts).
+GTAVI_HELD_BIT(2, 7, VEH_LIGHTS, "Headlights", "veh_lights")
+// Keep Engine Running is on a vehicle.
+GTAVI_HELD_BIT(2, 8, VEH_ENGINE, "Keep Engine Running", "veh_engine_keep")
+// Our health regeneration rate is on the player.
+GTAVI_HELD_BIT_BY(2, 9, REGEN, "Health Regeneration", "health_regen", player, regen_applied)
+// The system keyboard is open or its Term failed.
+GTAVI_HELD_BIT(2, 10, SYSKB, "System Keyboard", "system_keyboard")
+// A Drunk stage of ours is on the player or an actor.
+GTAVI_HELD_BIT(2, 11, DRUNK, "Drunk", "drunk")
+// Our pickup exists, or its removal is unconfirmed.
+GTAVI_HELD_BIT(2, 12, PICKUP, "Weapon Pickup", "weapon pickup")
+// Our anchor change is on a boat, or unverified.
+GTAVI_HELD_BIT(2, 13, ANCHOR, "Anchor", "anchor")
+// Our roof change is on a car, or unverified.
+GTAVI_HELD_BIT(2, 14, ROOF, "Roof", "roof")
+// Our landing gear change is on, or unverified.
+GTAVI_HELD_BIT(2, 15, GEAR, "Landing Gear", "landing_gear")
+// Our wave override is set, or its release unverified.
+GTAVI_HELD_BIT(2, 16, WAVES, "Waves", "waves")
+// Our water level offset is set, or unverified.
+GTAVI_HELD_BIT(2, 17, WATER, "Water Level", "water_level")
+// Our puddle override is set, or unverified.
+GTAVI_HELD_BIT(2, 18, PUDDLES, "Puddles", "puddles")
+// Our road wetness override is set, or unverified.
+GTAVI_HELD_BIT(2, 19, WET, "Wet Roads", "wet_roads")
+// Our Explosive Rounds bit is on an actor.
+GTAVI_HELD_BIT(2, 20, XR, "Explosive Rounds", "explosive_rounds")
+// Our Engine Power value is on a vehicle.
+GTAVI_HELD_BIT(2, 21, POWER, "Engine Power", "engine_power")
+// Our Gear Limit is on a vehicle.
+GTAVI_HELD_BIT(2, 22, GEARS, "Gear Limit", "gear_limit")
+// Our Fire Rounds bit is on an actor.
+GTAVI_HELD_BIT(2, 23, FIRE, "Fire Rounds", "fire_rounds")
+// Our alpha is on your character.
+GTAVI_HELD_BIT(2, 24, GHOST, "See-Through", "see_through")
+// Our alpha is on a vehicle.
+GTAVI_HELD_BIT(2, 25, GHOST_VEH, "Vehicle See-Through", "vehicle_see_through")
+// Retired: Carry More Weapons withdrawn, never set (old artifacts).
+GTAVI_HELD_BIT(2, 26, CARRY, "Carry More Weapons", "carry_more_longarms")
+// A creator's GC root is not released yet.
+GTAVI_HELD_BIT(2, 27, GC_ROOT, "Creation in progress", "gc_root")
+// Our teleport screen fade may be in.
+GTAVI_HELD_BIT_BY(2, 28, FADE, "Teleport screen fade", "teleport_fade", teleport, fd_held)
+// Reserved: Engine On / Off holds nothing, so this bit is never set.
+GTAVI_HELD_BIT(2, 29, ENGINE_OFF, "Engine Off", "engine_off")
+// Our pinned part-names text block request.
+GTAVI_HELD_BIT_BY(2, 30, PART_NAMES, "Part names", "part_names", mod_shop_names, pn_ours)
+// A Clear Area removal is claimed and not yet read back gone or let go.
+GTAVI_HELD_BIT(2, 31, CLEAR, "Clear Area", "clear_area")
+// A Put Away list run may still hold weapons away, or a stow's readback is in flight.
+GTAVI_HELD_BIT(2, 32, STOW, "Put Away", "weapon_stow")
+// A color preview may be on the car, or its revert has not read back.
+GTAVI_HELD_BIT(2, 33, PAINT_PREVIEW, "Color preview", "paint_preview")
+GTAVI_HELD_BIT_BY(2, 34, RESPRAY, "Respray in progress", "respray", mod_shop_paint, paint_bundle_held)
+GTAVI_HELD_BIT(2, 35, VEH_GRAVITY, "Zero Gravity", "vehicle_zero_gravity")
+#undef GTAVI_HELD_BIT_BY

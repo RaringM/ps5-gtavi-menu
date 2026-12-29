@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) RaringM
+// The part of gtavi_worker_mem (menu/core/worker_core.h) that features/studio works with. Included inside the structure.
+
+  // Character Studio, reading.
+  uint64_t cs_pool_addr;      // loader: the collection pool (0 = not in this build)
+  uint64_t cs_registry_addr;  // loader: the item registry root
+  uint32_t cs_auto;           // loader (diagnostic): one read-only census + capture after arming
+  uint32_t cs_auto_done;
+  int32_t cs_result;  // GTAVI_CS_R_* of the last capture
+  // Character Studio, applying.
+  uint32_t cs_apply_on;    // loader: apply is offered
+  uint32_t cs_apply_auto;  // loader (diagnostic): one identity round-trip after the read-side run
+  uint32_t cs_apply_prepare_only;  // loader (diagnostic): the automatic job prepares, never applies
+  uint32_t cs_apply_auto_done;
+  uint32_t cs_ap_state;  // GTAVI_CS_AP_*
+  uint32_t cs_ap_kind;   // GTAVI_CS_AP_K_*
+  int32_t cs_ap_result;  // GTAVI_CS_AR_*
+  uint32_t cs_ap_result_tick;
+  uint32_t cs_ap_held;  // cs_ap_h is ours to release
+  int32_t cs_ap_h;
+  uint32_t cs_ap_type;       // the stream's type token
+  uint32_t cs_ap_type_fail;  // GTAVI_TEX2_F_* of its derivation
+  uint64_t cs_ap_task;       // the stream native's return (completion only; ignored)
+  uint64_t cs_ap_q;          // the slot's token
+  uint32_t cs_ap_d;
+  uint32_t cs_ap_flags;  // slot +0x7c | +0x7d << 8 | +0x7e << 16 after the request (0 = unsampled)
+  // The phase sampled after the request: bytes +0x7a..+0x7e of the slot in bytes 0..4, the
+  // generation in bits 48-63. Read with checks on index, bounds and generation only, because the
+  // accessor for editable slots refuses once a prepare succeeded. Valid only when cs_ap_sample_job
+  // == cs_ap_runs.
+  uint64_t cs_ap_phase;
+  uint32_t cs_ap_sample_job;  // the job (cs_ap_runs) the phase sample and token belong to
+  uint32_t cs_ap_own;         // GTAVI_CS_OWN_*: what may still be in flight on cs_ap_h
+  uint32_t cs_ap_wait, cs_ap_ready_ticks;
+  uint32_t cs_ap_apply_ret, cs_ap_apply_tick;
+  uint32_t cs_ap_verify_i;
+  int32_t cs_ap_match_after;  // ticks after the apply of the first matching capture (-1 none)
+  uint32_t cs_ap_match_mask;  // bit i: the mode-2 check at k_cs_verify_after[i] matched
+  uint32_t cs_ap_was_on;      // a restore found the look already on before its apply
+  uint32_t cs_ap_expect_n;
+  uint32_t cs_ap_edit_n;
+  uint64_t cs_ap_edits[4];
+  uint32_t cs_ap_fit_refused;
+  uint64_t cs_ap_ped;  // the subject (the player) the job started on: both handle words
+  uint64_t cs_ap_ped_hi;
+  uint32_t cs_h0_held;  // the played character's retained original, for the readout
+  int32_t cs_h0;
+  uint32_t cs_h0_n;
+  uint32_t cs_changed;
+  uint32_t cs_unresolved;
+  uint32_t cs_dropped;      // stale originals dropped
+  uint32_t cs_pool_unread;  // ticks a stop has waited for a reading of the pool
+  uint32_t cs_off_request;
+  uint64_t cs_ap_generation;     // the checked observation the job was admitted on
+  uint64_t cs_actor_generation;  // the generation for cs_actor_key
+  uint32_t cs_actor_key;
+  uint32_t cs_ap_key;
+  gtavi_cs_original cs_original[2];  // Lucia then Jason, never keyed by a ped or a handle
+  uint32_t cs_ap_runs;
+  uint32_t cs_ap_streamed;  // a request with a token was issued on cs_ap_h
+  uint32_t cs_ap_is_h0;     // cs_ap_h is the as-found record (a restore)
+  uint32_t cs_ap_h0_new;    // this job created the as-found record
+  uint32_t cs_ap_drain_wait;
+  uint32_t cs_drain_timeouts;  // collections released before their stream settled
+  uint32_t cs_drain_blind;     // ... of them with no token to poll (in flight, owner unknown)
+  // After a streamed collection is released: what the game did with that slot (GTAVI_CS_REL_*
+  // bits), watched for GTAVI_CS_REL_WATCH_TICKS. The game reclaims it in a later pool sweep.
+  uint32_t cs_rel_job;
+  uint32_t cs_rel_idx;
+  uint32_t cs_rel_gen;
+  uint32_t cs_rel_wait;
+  uint32_t cs_rel_seen;
+  uint64_t cs_ap_type_hash;      // the descriptor hash of the stream's type (observed)
+  uint64_t cs_type_hash_expect;  // loader: the pinned hash (0 = observe only, never stream)
+  uint32_t cs_look, cs_target;
+  uint64_t cs_model;  // the player model of the capture (0 = an actor)
+  uint32_t cs_rows_n, cs_rows_total;
+  uint32_t cs_captures, cs_releases;
+  uint32_t cs_census_done, cs_items, cs_ncat, cs_cat_dropped;
+  uint32_t cs_ctl_cat[2];     // control items' categories (diagnostic)
+  uint32_t cs_first_rows[8];  // the first 4 captured rows (diagnostic)
+  // Wardrobe witness (the studio diagnostic).
+  uint32_t csw_on;         // loader (diagnostic): snapshots are offered
+  uint32_t csw_fitted_on;  // loader (diagnostic): the pinned fitted reader runs too (no artifact)
+  int32_t csw_req;         // label + 1 queued for the next tick (0 = none)
+  int32_t csw_last;        // the label of the last result
+  uint32_t csw_result_tick;
+  uint32_t csw_seq;
+  uint32_t csw_allocs, csw_releases;  // collections taken and released (equal after every tick)
+  uint32_t csw_fit_calls;
+  uint64_t csw_tab_addr;  // the blob's gtavi_csw_table[GTAVI_CSW_LABELS] (0 until the first)
+  gtavi_csw_snap csw[GTAVI_CSW_LABELS];
+  uint32_t cs_ap_end_captures;  // cs_captures when the look job ended: its last check's capture
+  // Saved Outfits (studio_outfits.c): the page's prefs request, as Saved Loadouts'.
+  uint32_t of_req;                // GTAVI_OF_REQ_*: a request waiting (0 = none)
+  int32_t of_index;               // the outfit it is for (delete, rename)
+  gtavi_saved_outfit of_pending;  // a save's record, a rename's name
+  int32_t of_result;              // GTAVI_OF_R_* of the last request
+  int32_t of_result_index;        // ...and the outfit it left (saved, renamed), -1 = none
+  uint32_t of_result_tick;
+  // Wear: the outfit's chain of apply jobs, bound to the character it started on.
+  uint32_t cs_wr_phase;  // GTAVI_CS_WEAR_* (IDLE = no chain)
+  uint32_t cs_wr_n;      // the outfit's items
+  uint32_t cs_wr_item[GTAVI_PREFS_OUTFIT_ITEMS];
+  uint32_t cs_wr_state[GTAVI_PREFS_OUTFIT_ITEMS];
+  uint64_t cs_wr_edit[GTAVI_PREFS_OUTFIT_ITEMS];  // the items the first capture lacked, as descs
+  uint32_t cs_wr_edit_n;
+  uint32_t cs_wr_next;  // the next edit a job takes
+  uint32_t cs_wr_job;   // the apply job in flight (its cs_ap_runs)
+  uint32_t cs_wr_jobs;  // jobs this chain started
+  uint64_t cs_wr_ped;   // both handle words, the ped pointer and the model it started on
+  uint64_t cs_wr_ped_hi;
+  uint64_t cs_wr_ptr;
+  uint64_t cs_wr_model;
+  uint32_t cs_wr_runs;       // chains accepted (a page's press knows its own by this)
+  int32_t cs_wr_result;      // GTAVI_CS_WR_*
+  int32_t cs_wr_job_result;  // the GTAVI_CS_AR_* of the job that stopped it (0 = none)
+  int32_t cs_wr_worn;        // the outfit's items the final capture shows (-1 = not counted)
+  uint32_t cs_wr_result_tick;

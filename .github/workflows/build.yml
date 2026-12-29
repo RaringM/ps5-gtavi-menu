@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) RaringM
+# Builds the menu from every change of main and every proposal for it. It reads the source and nothing else.
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # A proposal can change what is built, so it is built on GitHub's machines and on no other forge.
+    if: github.event_name == 'push' || github.server_url == 'https://github.com'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Fetch the source
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q .
+          login=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git -c "http.extraHeader=Authorization: Basic $login" fetch -q --depth 1 \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "+$GITHUB_REF:refs/build/source"
+          git checkout -q --detach refs/build/source
+          expected=$(git rev-parse --verify "$GITHUB_SHA^{commit}")
+          [ "$(git rev-parse HEAD)" = "$expected" ] || { echo "::error::the source ref moved"; exit 1; }
+      - name: Build the menu
+        run: |
+          docker build -f Containerfile -o build .
+          sha256sum build/gtavi-menu.elf

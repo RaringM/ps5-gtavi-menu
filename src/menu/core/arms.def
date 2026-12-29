@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) RaringM
+// The arms: what a diagnostic build switches on beyond the shipped menu. One line each; the name is
+// the loader's flag (-DGTAVI_ARM_DIAG_<NAME>=1, bindings.def), the word of an arm set's file name
+// in lower case and the value of a row's `.needs` (GTAVI_ARM_<NAME>).
+//
+//   GTAVI_ARM(NAME, armed)          an arm set may name it, and rows may need it: `armed` is the
+//                                   enable the loader sets, read from the worker memory `m`
+//   GTAVI_ARM_BARE(NAME)            an arm set may name it; no row asks (an instrument, a modifier)
+//   GTAVI_ARM_VARIANT(NAME, armed)  rows may need it without a separate arm-set word
+//
+// A row that needs an arm is left out of a build where `armed` reads 0 (gtavi_arm_has). The values
+// count from 1, so a row without `.needs` (0) needs no arm; 0xff is GTAVI_ARM_NEVER, the `.needs`
+// of a row no build offers. To add an arm: its rows in the target's bindings.def and one line here.
+// A line's place is free; make sorts the words.
+// A row gives `.needs = GTAVI_ARM_<NAME>`; a static page holding one sets
+// `.hidden = gtavi_rows_hidden`, and a provider page asks gtavi_item_offered.
+// Not a header: define GTAVI_ARM before including it. The other two expand to nothing unless
+// defined (a variant's line to GTAVI_ARM), and all three are undefined again at the end.
+
+#ifndef GTAVI_ARM_BARE
+#define GTAVI_ARM_BARE(name)
+#endif
+#ifndef GTAVI_ARM_VARIANT
+#define GTAVI_ARM_VARIANT(name, armed) GTAVI_ARM(name, armed)
+#endif
+
+// In every build that has the presenter; the words stay for the arm sets that name them.
+GTAVI_ARM(CLEAR, m->clear_enabled)       // Clear Area
+GTAVI_ARM(PAINTPV, m->paint_pv_enabled)  // the Respray colour preview
+GTAVI_ARM(PEDTASK, m->psp_task)  // the managed creator: Spawn Someone, Spawn a Lookalike
+GTAVI_ARM(PLAYAS, m->pa_enabled)
+GTAVI_ARM(STUDIO_APPLY, m->cs_apply_on)  // Character Studio
+GTAVI_ARM(STATS, m->stats_edit_enabled)  // Raise a Level
+GTAVI_ARM(WGI, m->wgi_enabled)  // give into the inventory
+GTAVI_ARM_BARE(FPVEH)           // first person in a vehicle
+GTAVI_ARM_BARE(GIVE)            // the game's own give
+GTAVI_ARM_BARE(PARTNAMES)       // part names read from the game
+
+// Withheld features: their rows, behind their arm until they are shown to work on the console.
+// Puddles, Wet Roads (Waves, Water Level and Lightning are in every build)
+GTAVI_ARM(ATMO, m->atmo_puddle_addr || m->atmo_wet_addr)
+GTAVI_ARM(BUILDRAW, m->build_raw_enabled)  // a build's part token outside the list
+GTAVI_ARM(HANDLING, m->veh_power_comp_fn)  // Engine Power (Gear Limit is in every build)
+GTAVI_ARM(LIVERY, m->livery_fix_enabled)   // the paint a livery change took
+GTAVI_ARM(MONEY, m->money_edit_enabled)
+GTAVI_ARM(OBJECTS, m->obj_enabled)  // managed prop creator
+GTAVI_ARM(PANIC, m->panic_enabled)       // Crowd Panic
+GTAVI_ARM(PARKED, m->parked_enabled)     // rows that did not work, until a repair is qualified
+GTAVI_ARM(PARTREMOVE, m->vp_remove_enabled)  // a part category to None
+GTAVI_ARM(PICKUP, m->pk_enabled)
+GTAVI_ARM(SFX, m->sfx_enabled)  // Fire Rounds
+GTAVI_ARM(TK, m->tk_enabled)  // Telekinesis
+GTAVI_ARM(VW, m->vw_enabled)  // Vehicle Weapons
+GTAVI_ARM_BARE(FADE)           // the fade around a long teleport
+GTAVI_ARM_BARE(PEOPLE_ALLY)    // follower ally relationship and law suppression
+GTAVI_ARM_BARE(PEOPLE_COMPANION)  // follower companion flags and group separation range
+GTAVI_ARM_BARE(PEOPLE_FLEE)    // follower anti-flee attributes and event blocking
+GTAVI_ARM_BARE(PEOPLE_FOLLOW)  // task-carried following with opportunistic group membership
+GTAVI_ARM_BARE(PEOPLE_SPAWN)   // spawned people kept without requiring player group slot 0
+GTAVI_ARM_BARE(REGROUP)        // the player's group rebuilt after its loss
+GTAVI_ARM_BARE(STUDIO_MANUAL)  // with STUDIO_APPLY: apply on a press only
+
+// Instruments: they read and publish to the readout, and offer no row.
+GTAVI_ARM_BARE(AIM)     // the four aim getters
+GTAVI_ARM_BARE(RIDE)    // a chauffeur ride's trace
+GTAVI_ARM_BARE(SEARCH)  // the closest-person search's cells
+
+// The loader alone: it refuses on purpose after the mapping, so the console runs the release.
+GTAVI_ARM_BARE(REFUSE_AFTER_MAP)
+GTAVI_ARM_BARE(SPAWN)   // the vehicle pool check
+GTAVI_ARM_BARE(TRUNK)   // where each owned weapon is
+
+// Armed by the variant builds on the full-table blob.
+GTAVI_ARM_VARIANT(ANIMREG, m->ar_snapshot_on)  // Animations in Memory
+GTAVI_ARM_VARIANT(STUDIO, m->cs_pool_addr)     // the Character Studio read side
+GTAVI_ARM_VARIANT(WITNESS, m->csw_on)          // Wardrobe Witness, with STUDIO
+
+GTAVI_ARM_VARIANT(PUT_AWAY, m->put_away_enabled)  // in every presenter build
+
+#undef GTAVI_ARM
+#undef GTAVI_ARM_BARE
+#undef GTAVI_ARM_VARIANT

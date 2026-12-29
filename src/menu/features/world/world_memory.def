@@ -1,0 +1,129 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) RaringM
+// The part of gtavi_worker_mem (menu/core/worker_core.h) that features/world works with. Included inside the structure.
+
+  // World: Time of Day and Weather. These natives are not keyed by the calling script. A callback
+  // records a request and the worker makes one call per change after the menu tick.
+  int32_t clock_pending;         // a Time of Day change awaits its call
+  int32_t clock_hour;            // requested hour (0-23)
+  uint32_t clock_set_count;      // SET_CLOCK_TIME calls issued
+  uint32_t clock_sync_count;     // syncs of the slider from GET_CLOCK_HOURS
+  int32_t world_prev_open;       // clock visibility last tick (1 open, 2 World, 4 row, 8 wheel)
+  int32_t weather_pending;       // a Weather change awaits its call
+  int32_t weather_index;         // requested stepper index (0 = Auto/release)
+  int32_t weather_applied;       // 1 => we hold a persisted weather (release owed)
+  uint32_t weather_last_hash;    // last type hash we set
+  uint32_t weather_set_count;    // SET_WEATHER_TYPE calls issued
+  uint32_t weather_clear_count;  // CLEAR_WEATHER_TYPE_PERSIST calls issued
+  // Which part of the time a request sets. The other part is read from the game when it is applied,
+  // so changing the hour keeps the minute and the reverse.
+  int32_t clock_req;     // GTAVI_CLOCK_REQ_* of the pending request (with clock_pending)
+  int32_t clock_minute;  // requested minute (0-59) for GTAVI_CLOCK_REQ_MINUTE
+  int32_t clock_step;    // hours to add (+1 / -1) for GTAVI_CLOCK_REQ_STEP
+  // Time-Lapse: the clock runs at tl_rate game minutes per REAL second, measured with ui_ms, so the
+  // frame rate does not matter. Each tick sets the clock from our own count, which starts from the
+  // game clock.
+  // - During a pause, or after a tick gap over GTAVI_PAUSE_GAP_CYCLES, nothing is written and
+  //   nothing is caught up; the count starts again from the game clock. Freeze Time instead holds
+  //   the count, and keeps its seconds if the minute still matches on release.
+  // - A clock change from the menu moves the count to what was set.
+  // - If the game moved the clock by more than GTAVI_TL_DRIFT_MIN (a story skip, sleeping), the
+  //   count follows it.
+  // - Midnight wraps to 00:00 and SET_CLOCK_TIME keeps the date.
+  // - Stopping has nothing to release.
+  int32_t tl_rate;         // GTAVI_TL_* index (0 = off)
+  int32_t tl_active;       // the count below is seeded
+  uint32_t tl_secs;        // milliseconds of the day
+  uint32_t tl_sets;        // clock writes made
+  uint32_t tl_prev_ms;     // ui_ms at the previous Time-Lapse step (0 = none)
+  uint32_t tl_elapsed_ms;  // real time counted while running (telemetry)
+  uint32_t tl_pauses;      // steps held for a pause or a tick gap
+  uint32_t tl_reseeds;     // reseeds after a change the game made
+  int32_t clock_last_h;    // the time of the last SET_CLOCK_TIME (telemetry)
+  int32_t clock_last_m;
+  // Natural weather. The persist index tells whether a release clears our own set (unchanged since)
+  // or would undo someone else's, and confirms the clear (-1, maybe only after a transition).
+  uint64_t weather_persist_addr;    // int32 persist index (-1 = the natural schedule)
+  int32_t weather_our_index;        // persist index read right after our set (-1 = unknown)
+  int32_t weather_persist_seen;     // last persist index read
+  int32_t weather_natural_request;  // World > Natural Weather: clear any held weather
+  int32_t weather_release_result;   // GTAVI_WEATHER_R_* of the last release
+  uint32_t weather_release_wait;    // frames left to watch the persist index reach -1
+  int32_t weather_release_forced;   // the release in progress came from Natural Weather
+  uint32_t weather_natural_count;   // Natural Weather requests serviced
+  int32_t
+      weather_natural_result;  // GTAVI_WEATHER_R_* of the last Natural Weather (-1 = not in build)
+  uint32_t weather_natural_tick;
+  // The last CLEAR, while the game's change it began may still run: a second CLEAR would start that
+  // change again. Over once the index differs, a weather is set, or the limit in world.h passes.
+  int32_t weather_sent_index;  // the persist index it was sent for
+  uint32_t weather_sent_ms;    // ui_ms when it was sent (0 = none)
+  // World > Weather Types: this type hash is applied instead of the stepper's.
+  uint32_t weather_type_request;  // 0 = none (the stepper's index applies)
+  int32_t dl_request;             // Dry Lightning asked (the season is read on the next tick)
+  uint32_t dl_tick;               // when the recipe was chosen (row outcome)
+  uint32_t dl_season;             // the season hash read for the last request (0 = unread)
+  uint32_t dl_recipe;             // the dispatched recipe (0 if the setter was unavailable)
+  uint32_t weather_type_count;    // catalog applications serviced
+  struct {
+    uint64_t cells_ptr;  // +0x00 -> &args[0]
+    uint64_t ret_ptr;    // +0x08 -> &ret[0]
+    uint64_t argcount;   // +0x10
+    uint64_t reserved;   // +0x18
+    uint64_t args[16];   // the texture draw takes 15 cells (the widest call)
+    uint64_t ret[2];
+  } world_call;
+  // --- World > Extinguish Nearby Fires (GTAVI_FIRE_*).
+  uint32_t fire_req;
+  int32_t fire_state;   // 0 idle, 1 verifying
+  int32_t fire_before;  // fires counted within GTAVI_FIRE_RADIUS_M before the stop
+  int32_t fire_left;    // the last count after it
+  uint32_t fire_reads;  // counts read after the stop (none = no reading, not "still burning")
+  float fire_at[3];     // where the stop was centred
+  uint32_t fire_frames;
+  int32_t fire_result;  // GTAVI_FIRE_R_*
+  uint32_t fire_tick;
+  uint32_t fire_stops;  // telemetry: stops sent
+
+  // World: Slow Motion (index into GTAVI_TIMESCALE_*; 0 = normal) and Traffic Density (0-100 %).
+  int32_t timescale_requested;
+  int32_t timescale_applied;  // the index we last set (restore owed while non-zero)
+  uint32_t timescale_frames;
+  uint32_t timescale_calls;
+  int32_t density_on;           // 1 while a reduced density is chosen (zeroed memory = untouched)
+  int32_t density_pct;          // 0-100 %, sent only while density_on
+  uint32_t density_frames;      // frames the multiplier was sent
+  int32_t ped_density_on;       // Pedestrian Density: 1 while reduced (ambient and scenario peds)
+  int32_t ped_density_pct;      // 0-100 %
+  uint32_t ped_density_frames;  // frames both multipliers were sent
+  int32_t panic_mode;           // Crowd Panic: GTAVI_PANIC_* (0 = off)
+  uint32_t panic_frames;        // frames a flee flag was sent
+  // set only by the diagnostic build GTAVI_ARM_DIAG_PANIC: nobody fled when it was tried
+  uint32_t panic_enabled;
+  uint32_t parked_enabled;      // set by GTAVI_ARM_DIAG_PARKED only: the rows are withheld
+  // World > Freeze Time: PAUSE_CLOCK(1, 0) once on enable, (0, 0) once on release, both with the
+  // home script.
+  int32_t clock_freeze_requested;
+  int32_t clock_frozen;
+  uint32_t clock_freeze_count;
+
+  // World > Atmosphere (GTAVI_ATMO_*). Addresses 0 = unavailable.
+  uint64_t atmo_wave_addr;    // loader: GTAVI_WAVE_OVERRIDE_STATE_LIVE
+  uint64_t atmo_water_addr;   // loader: GTAVI_WATER_LEVEL_OFFSET_ADDR_LIVE
+  uint64_t atmo_wet_addr;     // loader: GTAVI_ROAD_WETNESS_ADDR_LIVE
+  uint64_t atmo_puddle_addr;  // loader: GTAVI_PUDDLE_OVERRIDE_ADDR_LIVE
+  uint64_t bolt_state_addr;   // loader: GTAVI_LIGHTNING_STATE_ADDR_LIVE
+  gtavi_atmo_ctl atmo[GTAVI_ATMO_COUNT];
+  uint32_t atmo_req;                       // bit per control: a request waits for the worker
+  int32_t atmo_req_opt[GTAVI_ATMO_COUNT];  // the requested option
+  uint32_t atmo_walk;                      // release_walk the controls' `tried` belong to
+  int32_t bolt_req;                        // 1 => a strike waits for the worker
+  int32_t bolt_result;                     // GTAVI_BOLT_R_*
+  uint32_t bolt_result_tick;
+  uint32_t bolt_frames;  // readback ticks left
+  float bolt_xyz[3];     // the point of the last strike sent
+  uint32_t bolt_sends;
+  uint32_t clear_enabled;     // loader: 1 = Clear Area is offered
+  gtavi_clear_ctl clr;        // World > Clear Area
+  gtavi_asked clear_asked;    // the character, place and kinds its question was asked for
+  uint8_t clock_sync_frames;  // frames since the last visible-clock refresh

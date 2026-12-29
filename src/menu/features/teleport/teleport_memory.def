@@ -1,0 +1,151 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) RaringM
+// The part of gtavi_worker_mem (menu/core/worker_core.h) that features/teleport works with. Included inside the structure.
+
+  // Teleport to Waypoint. START is keyed to the calling script, so it runs with the home thread;
+  // UPDATE, IS_ACTIVE and STOP are global.
+  uint64_t waypoint_state_ptr;  // address of the pointer the waypoint natives dereference unchecked
+  int32_t tp_request;           // the menu action asked for a teleport
+  int32_t tp_state;             // GTAVI_TP_IDLE / _STARTED / _POLLING
+  int32_t tp_result;            // GTAVI_TP_R_*: outcome of the last request
+  uint32_t tp_frames;           // frames since START (timeout at GTAVI_TP_TIMEOUT_FRAMES)
+  uint32_t tp_count;            // teleports started
+  int32_t tp_ground_hit;        // the ground probe hit (else the high hint was used)
+  float tp_target[3];           // where we asked to go
+  float tp_ground_z;            // GET_GROUND_Z out-parameter
+  float tp_normal[4];           // GET_GROUND_Z normal out-parameter
+
+  // Teleport to a named location: the waypoint teleport's pipeline with the target taken from
+  // gtavi_teleport_locations[tp_location].
+  int32_t tp_kind;      // GTAVI_TP_KIND_* of the pending / running request
+  int32_t tp_location;  // location index (GTAVI_TP_KIND_LOCATION)
+  float tp_coord[3];    // target for GTAVI_TP_KIND_COORD
+  // Return to Departure (this session only; not Up or Forward). The departure is sampled at START
+  // and becomes the return point only when that trip ends DONE; a trip that fails keeps the
+  // previous point, and a DONE trip without a sample clears it. The point belongs to the character
+  // it was sampled on.
+  int32_t dep_trip;     // START was called for the running request (its outcome counts)
+  int32_t dep_pending;  // a departure sample waits for the running trip's outcome
+  float dep_xyz[3];     // that sample
+  float dep_heading;    // radians
+  uint64_t dep_ped[2];  // the actor sampled
+  int32_t dep_kind;     // GTAVI_TP_KIND_* of that trip
+  int32_t ret_valid;    // a return point exists
+  float ret_xyz[3];     // the return point (the last resolved trip's departure)
+  float ret_heading;    // radians
+  uint64_t ret_ped[2];  // the actor it belongs to
+  int32_t ret_kind;     // GTAVI_TP_KIND_* of the trip that set it
+  int32_t ret_result;   // GTAVI_RET_R_* of the last Return to Departure
+  // --- Reveal at Waypoint (GTAVI_MAP_*): one request at a time.
+  int32_t map_req;    // 1 = waiting
+  int32_t map_state;  // 0 idle, 1 sent: reading the observer
+  uint32_t map_wait;  // frames left to read it committed
+  uint64_t map_xy;    // the point sent (x, y packed)
+  // played_identity.generation at the press of either reveal
+  uint64_t map_generation;
+  int32_t map_result;  // GTAVI_MAP_R_*
+  uint32_t map_tick;
+  uint64_t map_fog_init;
+  uint32_t map_sends, map_revealed, map_already, map_unconfirmed;
+#define GTAVI_MAP_SWEEP_N 81u     // grid points per axis: 2 * GTAVI_MAP_SWEEP_HALF / STEP + 1
+#define GTAVI_MAP_SWEEP_GAPS 74u  // areas the grid steps over, one point each
+#define GTAVI_MAP_SWEEP_POINTS (GTAVI_MAP_SWEEP_N * GTAVI_MAP_SWEEP_N + GTAVI_MAP_SWEEP_GAPS)
+  // Reveal by Sweep (GTAVI_MAP_SWEEP_*): 0 idle, 1 sweeping, 2 settling, 3 re-reading.
+  int32_t msw_state;
+  int32_t msw_req;    // 1 = start asked, -1 = stop asked
+  uint32_t msw_i;     // next point (sweeping) or next sent point (re-reading)
+  uint32_t msw_wait;  // settling frames left
+  uint32_t msw_sent, msw_already, msw_confirmed;
+  int32_t msw_result;  // GTAVI_MAP_SW_R_*
+  uint32_t msw_tick;
+  uint32_t msw_stopped;                                   // 1 = Stop ended the sweep early
+  uint32_t msw_bits[(GTAVI_MAP_SWEEP_POINTS + 31) / 32];  // points sent
+  uint32_t ret_result_tick;
+  uint32_t ret_trips;  // returns completed
+  // Teleport to Objective. While the menu is open, a read-only walk over the game's map icons
+  // ("blips") looks for a live, enabled one whose style list holds blip_style_objective. Its handle
+  // is built from the slot (index << 8 | generation), so if the slot is reused GET_BLIP_COORDS
+  // reads zero.
+  uint64_t blip_pool_ptr_addr;      // GTAVI_BLIP_POOL_PTR_LIVE (0 = the feature is off)
+  int32_t objective_active;         // last sample: an objective blip with a position exists
+  uint32_t objective_frames;        // sample period counter (menu open)
+  int32_t objective_prev_open;      // menu open last frame (sample at once on opening)
+  uint32_t objective_scans;         // pool walks
+  uint32_t objective_found;         // objective-style blips seen by the last walk
+  uint32_t objective_handle;        // handle of the chosen blip (built from its slot)
+  uint32_t objective_entry_handle;  // the entry's own handle field (telemetry: expect a match)
+  float objective_xyz[3];           // GET_BLIP_COORDS of the chosen blip
+  // Teleport > Map Icons. The same walk lists every live, enabled blip with a position into
+  // gtavi_map_icon_catalog while the Teleport page shows the row, never while the catalog is on
+  // screen.
+  int32_t tp_coord_probe;         // the COORD target has no height (2-D blip): probe the ground
+  int32_t map_icons_want;         // the Teleport page drew the row this frame (set by its hook)
+  int32_t map_icons_wanted_prev;  // ... last frame (refresh at once on the edge)
+  uint32_t map_icons_frames;      // refresh period counter while wanted
+  uint32_t map_icons_refreshes;   // tables published
+  uint32_t map_icons_skipped;     // refreshes refused because the catalog was on screen
+  uint32_t map_icons_count;       // entries in the published table
+  uint32_t map_icons_live;        // live, enabled slots seen by the last walk
+  uint32_t map_icons_dropped;     // usable blips left out (table full)
+  uint32_t map_icons_unknown;     // listed blips with no named style ("Icon N")
+  uint32_t map_icons_unknown_style[GTAVI_MAP_ICON_UNKNOWN_STYLES];  // first style of such blips
+  uint32_t map_icons_last_handle;  // handle of the entry last activated
+
+  // Teleport > Up: one SET_ENTITY_COORDS on the player (or the vehicle in use), tp_up_metres
+  // higher.
+  int32_t tp_up_request;
+  int32_t tp_up_result;  // GTAVI_VEH_R_DONE / _NOT_READY
+  uint32_t tp_up_count;
+  float tp_up_from[3];  // position before the lift (telemetry)
+  float tp_up_metres;   // requested lift
+  // Player position for the Places card's distance. ui_player_xyz_tick = tick_count of the last
+  // good read (0 = none); zeroed without a player, on a character switch and on release_all. Older
+  // than GTAVI_UI_XYZ_FRESH ticks counts as gone.
+  float ui_player_xyz[3];
+  uint32_t ui_player_xyz_tick;
+  uint64_t ui_player_ped;  // the CPed* the position belongs to
+  // Teleport > Forward: the offset teleport moves along the entity's forward vector instead of up.
+  int32_t tp_up_forward;
+  uint32_t loc_write_seq;                      // latest place edit awaiting the daemon
+  int32_t loc_save_request;                    // Save Current Location
+  int32_t loc_delete_request;                  // 1 + index to delete (0 = none)
+  int32_t loc_rename_request;                  // 1 + index to rename (0 = none)
+  int32_t loc_rename_index;                    // the location the last rename went to
+  char loc_rename_text[GTAVI_PREFS_NAME_MAX];  // the new name, already cleaned (name_copy)
+  int32_t loc_at_request;                      // gtavi_location_save_at waiting
+  float loc_at[4];                             // its x, y, z, heading
+  uint32_t loc_at_src;                         // GTAVI_PREFS_SRC_PLACE or _LABEL
+  uint32_t loc_at_hash;
+  char loc_at_text[GTAVI_PREFS_NAME_MAX];  // cleaned; empty = name it like a save
+  int32_t loc_result;                      // GTAVI_LOC_R_* of the last save / delete
+  uint32_t loc_result_tick;
+  // Saved location names: the street at the spot when the game names it, else the nearest Places
+  // entry.
+  uint32_t loc_street_out[2];  // GET_STREET_NAME_AT_COORD outputs: street, crossing (road numbers)
+  uint32_t loc_street_hash;    // road number of the last save (0 = none found)
+  int32_t loc_name_source;     // GTAVI_LOC_NAME_* of the last save
+  int32_t loc_place_index;     // nearest Places entry of the last save (-1 = none)
+  // Area name (gtavi_worker_area_name): the last nearest entry of catalog_areas.c.
+  int32_t area_index;  // 1 + the entry index (0 = none yet)
+  uint32_t area_lookups;
+  // World > Activities, timed courses: the running course and the menu's pending start or stop. The
+  // worker only reads the player's position and its own clocks.
+  gtavi_course course;
+  int32_t course_req;  // GTAVI_COURSE_REQ_*
+  // Screen fade around a trip (GTAVI_TP_FADING, GTAVI_FD_*).
+  int32_t fade_enabled;  // loader: 1 = trips fade
+  gtavi_course_def course_req_def;
+  uint64_t fade_mgr_addr;  // the fade manager pointer's address (a trip is not faded while it is 0)
+  uint32_t fd_held;        // 1 from our fade-out until our fade-in has been called
+  uint32_t fd_owner;       // the home script id the fade-out was keyed to
+  uint32_t fd_state;       // GTAVI_FD_*
+  uint32_t fd_frames;      // frames left in the current fade state
+  int32_t fd_result;       // GTAVI_FD_R_* of the last fade-in
+  uint32_t fd_swept;       // 1 once the fade-in sweep at the start has run
+  uint32_t fd_outs, fd_ins;  // telemetry: fade-out and fade-in calls
+  float tp_heading;          // the running request's START heading (radians), kept across FADING
+  // The teleport fade rule (GTAVI_TP_FW_*), decided at each request while the fade is usable.
+  int32_t tp_fade_why;    // GTAVI_TP_FW_* of the last request
+  float tp_fade_dist;     // horizontal metres from the player to the target (-1 = unread)
+  float tp_fade_probe_z;  // the rule's probe out-cells, never the trip's tp_ground_*
+  float tp_fade_probe_normal[4];

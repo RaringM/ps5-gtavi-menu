@@ -1,0 +1,314 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) RaringM
+// The part of gtavi_worker_mem (menu/core/worker_core.h) that features/vehicle works with. Included inside the structure.
+
+  // Vehicle maintenance: one-shot actions on the vehicle the player is using.
+  uint32_t veh_request;     // GTAVI_VEH_REQ_* bits set by the menu actions
+  int32_t veh_result;       // GTAVI_VEH_R_* of the last request
+  uint32_t veh_fix_count;   // SET_VEHICLE_FIXED calls
+  uint32_t veh_wash_count;  // wash calls
+  int32_t veh_dirt_pct;     // Dirt Level request, 0-100 (the native takes 0..1 on this build)
+  uint64_t veh_handle[2];   // vehicle handle of the last request (telemetry)
+  uint32_t veh_result_tick;
+  uint32_t veh_last_req;
+  int32_t veh_flip_result;  // GTAVI_VEH_R_* of the last Flip Upright
+  // Toggles bound to a vehicle: leaving it releases Vehicle God Mode and Bulletproof Tires. Vehicle
+  // God Mode is keyed by owner like God Mode.
+  int32_t veh_god_requested;
+  int32_t veh_tyres_requested;
+  int32_t veh_clean_requested;
+  gtavi_veh_hold veh_god;
+  gtavi_veh_hold veh_tyres;
+  uint32_t veh_frames;
+  uint32_t veh_clean_count;
+  // Fuel / Charge (the natives act on every store: fuel and charge alike).
+  int32_t veh_fuel_requested;  // Infinite Fuel
+  gtavi_veh_hold veh_fuel;     // floor 1.0 on this vehicle; release writes the stock 0.05
+  int32_t veh_refill_result;   // GTAVI_VEH_R_* of the last Refill
+  uint32_t veh_refill_tick;
+  int32_t veh_refill_pct;  // the readback after the last Refill (-1 = no store read)
+  uint32_t veh_refills;    // set-level calls
+  uint64_t
+      veh_fuel_out[2];  // the read native's out cells: capacity, current (f32 in the low dword)
+  // Vehicle Proofs: GTAVI_VEH_PROOFS_MASK held on the vehicle; release writes back the mask read
+  // before the first set, then reads it.
+  int32_t veh_proofs_requested;
+  gtavi_veh_hold veh_proofs;
+  uint32_t veh_proofs_base;    // the getter's mask before our first set on veh_proofs.veh
+  int32_t veh_proofs_restore;  // GTAVI_VEH_RESTORE_* of the last release
+  uint32_t veh_proofs_after;   // the getter's mask after that release
+  // Top Speed (percent over stock, 0 = stock) and Speed Boost.
+  int32_t veh_speed_pct;          // requested, 0..GTAVI_VEH_TOP_SPEED_MAX_PCT
+  int32_t veh_speed_applied_pct;  // the value on veh_speed.veh while applied
+  gtavi_veh_hold veh_speed;
+  // Top Speed baseline: the vehicle's own percentage before our first write, restored on release.
+  uint64_t veh_speed_lookup_fn;       // loader: comp* fn(u32 [ent+0x9c]); required for a change
+  float veh_speed_base;               // valid when veh_speed_base_state is READ
+  int32_t veh_speed_base_state;       // GTAVI_VEH_SPEED_BASE_*
+  uint32_t veh_speed_restores;        // releases whose readback matched the value written
+  uint32_t veh_speed_restore_misses;  // readback differed or could not be read (vehicle gone too)
+  // Zero Gravity (gtavi_veh_gravity_step): the vehicle's +0x438 at 0 while the player is in it.
+  // Release asks the class default back and compares it with the value read before.
+  gtavi_veh_hold veh_gravity;
+  int32_t veh_gravity_requested;
+  int32_t veh_gravity_status;          // GTAVI_VG_S_*
+  float veh_gravity_base;              // +0x438 before our first write (valid with base_ok)
+  float veh_gravity_last;              // the last reading of +0x438 (valid with status ON..)
+  uint32_t veh_gravity_base_ok;        // 1 = base read
+  uint32_t veh_gravity_applies;        // zero written and read back as 0
+  uint32_t veh_gravity_refusals;       // a vehicle without either component: nothing sent
+  uint32_t veh_gravity_restores;       // release read back exactly the value before
+  uint32_t veh_gravity_restore_other;  // release read back another nonzero value
+  uint32_t veh_gravity_release_lost;   // the vehicle no longer resolved: nothing sent
+  uint32_t veh_gravity_superseded;     // another writer had replaced our 0: nothing sent
+  uint32_t veh_gravity_unverified;     // the release readback failed or still read 0
+  uint32_t veh_gravity_raw_writes;     // the value before written back in place (true missed it)
+  uint32_t veh_gravity_wakes;          // ACTIVATE_PHYSICS after a confirmed restore
+  uint64_t veh_gravity_class_fn;       // loader: leaf 0x65a6c0 (0 = the check is skipped: host)
+  // Keep Engine Running: stays on the vehicle after the player gets out. The stock 0 goes back on
+  // Off, at retirement, or when the player is in a different vehicle.
+  int32_t veh_engine_keep_requested;
+  gtavi_veh_hold veh_engine_keep;
+  // Vehicle > Controls: Roof, Landing Gear and Anchor (gtavi_worker_vctl). The position before our
+  // first change on a vehicle is its baseline, owed back while our change is on it. One vehicle per
+  // control: a press on another restores the previous one first. A restore the readings do not
+  // confirm is reported unresolved, never as released.
+  uint64_t vctl_veh[2];      // the vehicle the observation is of (0,0 = none)
+  uint32_t vctl_kind;        // GTAVI_VCTL_K_* of vctl_veh (read once per vehicle)
+  int32_t vctl_raw[3];       // per control, the getter's value on vctl_veh (-1 = not read)
+  int32_t vctl_gear_intact;  // _IS_LANDING_GEAR_INTACT on a plane (-1 = not read)
+  uint32_t vctl_obs_tick;    // tick of the observation (0 = none)
+  uint32_t vctl_req;         // presses waiting: bit = GTAVI_VCTL_ROOF / _GEAR / _ANCHOR
+  int32_t vctl_release;      // Turn Off All: restore every owned control now
+  gtavi_vctl_ctl vctl[3];
+  // Vehicle > Handling: presenter builds bind Gear Limit. The handling diagnostic binds both.
+  uint64_t veh_power_comp_fn;  // loader: comp* fn(u32 [ent+0x9c]) of the Engine Power native
+  uint64_t veh_gear_comp_fn;   // loader: likewise of the Gear Limit native (it has no null check)
+  int32_t hdl_req[GTAVI_HDL_COUNT];   // the steppers' steps; the worker writes its request back
+  int32_t hdl_mark[GTAVI_HDL_COUNT];  // set by each press of a stepper (bind_mark)
+  int32_t hdl_toa;                    // Turn Off All since the last tick
+  int32_t hdl_live_kind;              // GTAVI_HDL_LIVE_* of this tick
+  gtavi_hdl_rec hdl_live;             // the vehicle in use, when hdl_live_kind is VEH
+  uint64_t hdl_ped;                   // the last coherent player CPed* (0 = none yet)
+  uint64_t hdl_generation;            // played_identity.generation at the last tick
+  uint32_t hdl_coherent;              // played_identity.coherent at the last tick
+  uint32_t hdl_retired;               // retirement seen
+  int32_t hdl_gears;                  // forward gears of the vehicle in use (0 = not read)
+  uint64_t hdl_gears_veh[2];          // the vehicle hdl_gears is of
+  gtavi_hdl_ctl hdl[GTAVI_HDL_COUNT];
+  gtavi_vw_ctl vw;      // Vehicle Weapons (vehicle_weapons.c)
+  uint32_t vw_enabled;  // set by GTAVI_ARM_DIAG_VW
+
+  // Friction sample (read only): with the menu open in a vehicle, every readings period, the f32 at
+  // GTAVI_VEH_FRICTION_OFFSET (+0x434) of the Top Speed component, where the unnamed setter
+  // 0x080b82b65dbb2dcf writes. Its default and meaning are not known.
+  uint64_t vfric_veh[2];     // the vehicle the sample is of
+  float vfric_raw;           // valid only when vfric_ok == GTAVI_VFRIC_READ (0.0 is a real value)
+  int32_t vfric_ok;          // GTAVI_VFRIC_*
+  uint32_t vfric_tick;       // tick of the sample (0 = none)
+  uint32_t vfric_reads;      // samples taken (read or refused)
+  int32_t veh_boost_result;  // GTAVI_VEH_R_* of the last row boost (PENDING while verified)
+  uint32_t veh_boost_tick;
+  uint32_t veh_boosts;
+  float veh_boost_mps;        // the forward speed asked for by the last boost
+  float veh_boost_from;       // the speed read just before it
+  uint64_t veh_boost_veh[2];  // the vehicle it was sent to (the readback reads only that one)
+  uint32_t veh_boost_verify;  // frames of readback left (0 = none pending)
+  int32_t veh_boost_src;      // GTAVI_BOOST_SRC_* of the push being verified
+  // Horn Boost: one boost per press of the horn while driving.
+  int32_t hb_requested;  // the toggle (never persisted: inert on load)
+  uint32_t hb_prev_btn;  // buttons at the previous tick (edges only; a held button never repeats)
+  uint64_t hb_last_tsc;  // the previous tick (a long gap = a pause: no edge on resume)
+  uint32_t hb_presses;   // press edges seen while on
+  uint32_t hb_ignored;   // edges ignored: wheel, chord, pause, No-Clip, a push in flight
+  uint32_t hb_boosts;    // pushes sent from a press
+  int32_t hb_result;     // GTAVI_VEH_R_* of the last press in a vehicle
+  uint32_t hb_result_tick;
+  uint32_t veh_flip_tick;
+  // Instant Stop, Vehicle Jump, Auto Repair (the Repair action on a health check) and Enter Last
+  // Spawn.
+  int32_t veh_stop_result;
+  uint32_t veh_stop_tick;
+  int32_t veh_jump_result;
+  uint32_t veh_jump_tick;
+  uint32_t veh_jumps;
+  // The readback of a sent Flip, Stop or Jump (gtavi_veh_motion_verify): DONE only once it shows.
+  uint32_t veh_motion_kind;    // GTAVI_VEH_REQ_FLIP / _STOP / _JUMP being verified (0 = none)
+  uint32_t veh_motion_frames;  // frames of readback left
+  uint64_t veh_motion_veh[2];  // the vehicle it went to
+  float veh_motion_from;  // before: Stop the speed, Jump the upward speed, Flip the upright value
+  float veh_motion_seen;  // the last reading of the same
+  // Flip Upright, step by step: why a vehicle did not end on its wheels.
+  float veh_flip_turned;          // the upright value right after the turn
+  uint32_t veh_flip_placed;       // what SET_VEHICLE_ON_GROUND_PROPERLY returned; proves nothing
+  uint32_t veh_flip_held;         // frames of the readback in which it stood upright
+  uint32_t veh_flip_steady;       // the last of them without a break
+  uint64_t veh_flip_player;       // the CPed* that pressed
+  int32_t veh_autofix_requested;  // Auto Repair (toggle)
+  uint32_t veh_autofixes;         // repairs it made
+  int32_t enter_request;          // driver entry (1 = start, 2 = readback)
+  int32_t enter_source;           // GTAVI_ENTER_SRC_* of the request in flight or the last one
+  uint64_t enter_veh[2];          // the vehicle the request targets (for the seat readback)
+  int32_t enter_result;           // GTAVI_ENTER_R_*
+  uint32_t enter_result_tick;
+  uint64_t enter_ptr;  // CVehicle* and model of the actual target, including a redirected cab
+  uint64_t enter_model;
+  int32_t enter_to_cab;  // Looked At hit a hitched trailer: the request went to its cab instead
+  uint32_t enter_cabs;   // trailers redirected to their cab
+  // Vehicle > Doors & Locks (gtavi_worker_doors). One door change and one lock change at a time,
+  // each bound at the press to the player and the vehicle in use, and DONE only once a later
+  // reading shows it. A lock stays on the vehicle after you leave, so the menu owes it back from
+  // the first change until the earlier status reads back (GTAVI_HELD_VEH_LOCK).
+  uint64_t body_ctx_ped;  // player displayed with cur_veh, including on foot
+  uint64_t door_req_ped;
+  uint64_t door_req_veh[2];
+  int32_t door_req_checked;
+  int32_t door_req;       // a press waiting for the worker: target (GTAVI_DOOR_*) + 1, 0 = none
+  int32_t door_req_open;  // its direction: 1 open, 0 close
+  int32_t door_row;       // the target the running or last change belongs to (-1 = none)
+  int32_t door_open;      // its direction
+  uint32_t door_frames;   // readback frames left (0 = none running)
+  uint32_t door_mask;     // the doors it moves (present and intact; bit = door key)
+  uint32_t door_in;       // of them, the ones the last reading showed in place
+  uint64_t door_veh[2];   // the vehicle it went to
+  uint64_t door_ped;      // the CPed* that pressed
+  int32_t door_result;    // GTAVI_DOOR_R_*
+  uint32_t door_tick;
+  uint32_t door_sends;  // open / shut calls
+  int32_t lock_req;     // a press waiting: 1 lock, 2 unlock (0 = none)
+  int32_t lock_row;     // the row the running or last change belongs to (1 / 2)
+  uint32_t lock_frames;
+  uint64_t lock_req_ped;
+  uint64_t lock_req_veh[2];  // zero with a bound player for an on-foot Unlock
+  int32_t lock_req_checked;
+  int32_t lock_want;  // the status the readback waits for
+  int32_t lock_seen;  // the last status read
+  uint64_t lock_veh[2];
+  uint64_t lock_ped;
+  int32_t lock_result;  // GTAVI_DOOR_R_*
+  uint32_t lock_tick;
+  uint32_t lock_sends;       // DOORS_LOCKED calls (restores included)
+  int32_t lock_owned;        // our change is on lock_own_veh: a restore is owed
+  int32_t lock_base;         // its status before our first change
+  uint64_t lock_own_veh[2];  // the vehicle we changed
+  int32_t lock_release;      // Turn Off All: write the baseline back now
+  int32_t lock_restore;      // GTAVI_VEH_RESTORE_* of the last release
+  int32_t lock_after;        // the status read after that release
+  int32_t lock_remote;       // the running Unlock went to the owned vehicle from on foot
+  // Row availability, sampled with the menu open in a vehicle.
+  uint64_t door_ctx_veh[2];   // the vehicle sampled (0 = no sample)
+  uint32_t door_ctx_present;  // door records found (bit = key)
+  uint32_t door_ctx_broken;   // of them, broken
+  int32_t door_ctx_lock;      // the lock status read
+
+  // --- Vehicle > Wheels (gtavi_worker_wheels). One tyre change at a time, bound at the press to
+  // the player's CPed and the vehicle in use, DONE only on a later reading.
+  int32_t whl_req;          // GTAVI_WHL_OP_* waiting for the worker (0 = none)
+  int32_t whl_req_tyre;     // its tyre 0-3 (GTAVI_WHL_ALL for Repair All)
+  uint64_t whl_req_veh[2];  // the displayed car, even if another change is still settling
+  uint64_t whl_req_ped;
+  int32_t whl_req_checked;  // its subject was readable on the press behind a readback
+  int32_t whl_op;           // the running or last change's GTAVI_WHL_OP_*
+  int32_t whl_tyre;         // and its tyre
+  uint32_t whl_frames;      // readback frames left (0 = none running)
+  uint32_t whl_mask;        // the tyres it changes (bit = tyre 0-3)
+  uint32_t whl_done;        // of them, the ones the last reading showed changed
+  uint32_t whl_flat_base;   // the other tyres flat before (a Pop's sibling check)
+  uint64_t whl_veh[2];
+  uint64_t whl_ped;
+  int32_t whl_result;  // GTAVI_WHL_R_*
+  uint32_t whl_tick;
+  uint32_t whl_sends;
+  // Repair: each wheel's raw part damage before the repair and at the verdict (-1 = unread), for
+  // the readouts. DONE reads the tyre.
+  float whl_raw_before[4];
+  float whl_raw_after[4];
+  uint32_t whl_part_sends;
+  uint64_t whl_ctx_veh[2];  // the reading's vehicle (0 = none; menu open, in a vehicle)
+  uint64_t whl_ctx_ped;
+  uint32_t whl_ctx_flat;  // tyres reading flat (remaining 0)
+  uint32_t whl_ctx_worn;  // tyres reading damaged (remaining < the nominal 1000)
+  uint32_t whl_ctx_gen;   // moves when the reading changes
+  // --- Vehicle > Controlled Stop (GTAVI_CST_*). One finite brake request on the vehicle the player
+  // drives, cancelled and read inactive before it is reported. Held (GTAVI_HELD2_HALT) while active
+  // or its release is unconfirmed.
+  int32_t cst_req;  // GTAVI_CST_SHORT / _LONG waiting for the worker (0 = none)
+  int32_t cst_kind;
+  int32_t cst_state;  // GTAVI_CST_S_*
+  uint32_t cst_frames;
+  uint64_t cst_veh[2];
+  uint64_t cst_ped;
+  int32_t cst_result;   // GTAVI_CST_R_*
+  int32_t cst_outcome;  // the result the release confirms (GTAVI_CST_R_*)
+  uint32_t cst_tick;
+  uint32_t cst_sends;     // BRING calls
+  uint32_t cst_cancels;   // STOP calls
+  uint32_t cst_speed_dm;  // the speed at the last reading, in dm/s
+
+  // --- Vehicle > Towing > Hitch a Trailer (GTAVI_TRL_*). One operation at a time, bound to the
+  // towing vehicle it started on.
+  uint32_t trl_req;          // GTAVI_TRL_REQ_* from the menu (consumed by the worker)
+  uint64_t trl_req_model;    // the trailer model for a hitch request
+  uint32_t trl_req_entry;    // the pressed row's id (its op shows the result)
+  uint64_t trl_req_veh[2];   // the vehicle the press saw (the worker refuses another one)
+  uint64_t trl_req_peer[2];  // Detach: the trailer the rows showed (0 = none read)
+  int32_t trl_state;         // GTAVI_TRL_S_*
+  uint32_t trl_entry;        // the row the running or last hitch belongs to
+  uint64_t trl_truck[2];     // the towing vehicle the operation is bound to
+  uint64_t trl_trailer[2];   // the spawned trailer (hitch) or the peer read (detach)
+  uint32_t trl_spawned;      // 1 once the bare spawn found the trailer (trl_trailer valid)
+  uint32_t trl_frames;       // readback frames left
+  int32_t trl_result;        // GTAVI_TRL_R_* of the last operation
+  uint32_t trl_result_tick;
+  int32_t trl_spawn_result;  // the spawn's GTAVI_SPAWN_R_* when the spawn failed
+  uint32_t trl_hitch_calls;  // telemetry: hitch and detach calls sent
+  uint32_t trl_detach_calls;
+  // The reading for the rows while a Towing page is on top: -1 none.
+  uint64_t trl_ctx_veh[2];       // the towing vehicle read (0 = no reading)
+  int32_t trl_ctx_attached;      // IS_ATTACHED on it: 1, 0, -1 unread
+  uint64_t trl_ctx_peer[2];      // PEER's identity when it succeeded, else 0
+  uint64_t trl_ctx_model;        // the peer's model (0 = unknown)
+  int32_t trl_ctx_equip;         // towing-category item on it: 1 fitted, 0 none, -1 unknown
+  uint32_t trl_ctx_equip_token;  // the fitted item when trl_ctx_equip is 1
+  int32_t trl_ctx_own;           // 1 when trl_own exists and is not on the vehicle read
+  int32_t trl_ctx_own_dm;        // its distance from that vehicle in decimetres (-1 unknown)
+  uint32_t trl_gen;              // bumps when the reading changes and at every operation end
+  // Our last spawned trailer, kept until it is deleted or gone: a later press hitches it again
+  // instead of spawning another.
+  uint64_t trl_own[2];
+  uint64_t trl_own_model;
+  uint32_t trl_rehitch;       // the running hitch is of trl_own (nothing spawned)
+  uint32_t trl_wait;          // WAIT_STOP: frames left for the stop; HITCH: the overall cap left
+  uint32_t trl_moving;        // the readback is waiting for the towing vehicle to stop
+  uint32_t trl_moving_ticks;  // telemetry: readback ticks spent waiting for a stop
+  int32_t trl_end_equip;      // the equipment reading when the last operation ended (-1 unknown)
+  // Engine On / Off is a one-shot each way. Only `calls` is used.
+  gtavi_veh_hold veh_engine_off;
+  gtavi_trunk_ctl trunk;     // Where the weapon records are
+  uint64_t enter_player;     // CPed at the press
+  uint64_t enter_ped[2];     // player handle at dispatch
+  uint32_t enter_player_id;  // the pool slot can be reused at the same address
+  uint32_t enter_vehicle_id;
+  uint32_t la_vehicle_id;  // identity at the camera reading, before Get In
+  gtavi_wheel_vehicle wheel_vehicle;
+  gtavi_wheel_vehicle vctl_wheel[3];  // a press can wait for the previous vehicle's restore
+  // The next selection can change while the original vehicle still needs restoration.
+  uint64_t veh_gravity_shown_generation;
+  uint64_t veh_gravity_shown_entity;
+  uint32_t veh_gravity_shown_id;
+  uint64_t veh_gravity_generation;  // played character at selection
+  uint64_t veh_gravity_entity;
+  uint64_t veh_gravity_component;  // identity only, never dereferenced
+  uint32_t veh_gravity_id;
+  uint32_t veh_gravity_release;  // verification after a restore, or a possible session break
+  uint64_t veh_gravity_ped;      // last coherent played character during this hold
+  // Top Speed keeps the selected car through a yield or an unconfirmed restoration.
+  uint64_t veh_speed_generation;
+  uint64_t veh_speed_ped;
+  uint64_t veh_speed_entity;
+  uint64_t veh_speed_component;
+  uint32_t veh_speed_id;
+  int32_t veh_speed_press;     // proposed step + 1, consumed once
+  int32_t veh_speed_sent_pct;  // change awaiting readback, separate from the last verified value
+  uint32_t veh_speed_state;
+  uint32_t veh_speed_miss_walk;  // a replacement displaced the owner during this release

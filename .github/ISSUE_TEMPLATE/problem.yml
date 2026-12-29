@@ -1,0 +1,54 @@
+name: Report a problem
+description: Something in the menu does not work, or the game crashes.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping. [It does not work](https://github.com/RaringM/ps5-gtavi-menu/blob/main/docs/it-does-not-work.md) may already have the answer.
+        The menu supports PPSA38500, version 01.002.001.
+  - type: input
+    id: version
+    attributes:
+      label: Menu version
+      description: "The notification shows it when the menu starts."
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: PS5 firmware
+      placeholder: "10.01"
+    validations:
+      required: true
+  - type: input
+    id: start
+    attributes:
+      label: How did you start the menu?
+      placeholder: nc, Payload Manager, an autoloader ...
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What did you do, and what happened?
+      description: The steps in order, what you expected and what you saw. The exact message helps.
+    validations:
+      required: true
+  - type: input
+    id: others
+    attributes:
+      label: Other mods or payloads that were running
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: >-
+        Paste the end of /data/GTAVIMenu/daemon.log. It holds times, file names and technical numbers, and nothing about
+        your account. Reports are public, so have a quick look through it first.
+      render: text
+  - type: textarea
+    id: picture
+    attributes:
+      label: Picture or video
+      description: Drag a file here if it helps.
