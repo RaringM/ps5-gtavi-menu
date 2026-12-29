@@ -38,6 +38,9 @@ The [feature list](docs/feature-list.md) has everything. **BETA** means limited 
 - kstuff-ng or kstuff-lite
 - GTA VI, **PPSA38500**, version **01.002.001**
 
+It was tested on firmware 10.01 only. On 14.00 and newer it may crash the game or the console. Read
+[Before you start](docs/install.md#before-you-start) first.
+
 ## Set it up
 
 0. (Optional) Back up your save, for example with [Garlic SaveMgr](https://github.com/earthonion/garlic-savemgr/). Some
@@ -58,6 +61,11 @@ The [feature list](docs/feature-list.md) has everything. **BETA** means limited 
 - [It does not work](docs/it-does-not-work.md)
 
 For developers: [Building](docs/building.md) · [Architecture](docs/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md)
+
+## About this project
+
+AI was used heavily to develop this menu. It has automated tests, and each release is played on a real PS5 before it
+comes out. Rows marked **BETA** have had less testing.
 
 ## License
 

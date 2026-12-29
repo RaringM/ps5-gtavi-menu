@@ -10,7 +10,7 @@ body:
     id: version
     attributes:
       label: Menu version
-      description: "The notification shows it when the menu starts."
+      description: "The notification shows it when the menu starts. If you saw none, give the version you downloaded."
       placeholder: "0.1.0"
     validations:
       required: true

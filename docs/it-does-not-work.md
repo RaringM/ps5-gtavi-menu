@@ -21,6 +21,7 @@ When the file starts, the PS5 shows **GTAVIMenu v0.1.0 daemon up**. If you do no
   start, [download it again and check it](install.md#check-the-download).
 
 To be sure, look at the end of the log `/data/GTAVIMenu/daemon.log`. Each start adds a line with `started pid`.
+The log is on the PS5. To read it, run an FTP server on the PS5 and open the file from a computer.
 
 ## GTAVIMenu is already running
 

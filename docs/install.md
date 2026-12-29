@@ -32,7 +32,8 @@ or any program that sends a file to port 9021.
 
 ### With Payload Manager
 
-1. Open [Payload Manager](https://github.com/itsPLK/ps5-payload-manager) on your phone or computer.
+1. Start [Payload Manager](https://github.com/itsPLK/ps5-payload-manager) on your PS5. Then open its page there, or in the
+   browser of a phone or computer on the same network.
 2. In **Settings**, turn on **Multiple Payload Sources**. Then choose **Manage Sources → Add Source** and enter:
 
    ```text
